@@ -1,75 +1,106 @@
-# שוטף / Shotef
+# שוטף · Shotef
 
-A timed Hebrew speaking game for people who understand everyday Israeli Hebrew and want to speak it fluently. Get a word, talk until the timer runs out, take the fixes.
+**Get a Hebrew word. Talk about it until the timer runs out. See what to fix.**
 
-**Play it:** https://tonvak.github.io/fluent/
+Shotef is for people who understand everyday Hebrew but freeze when they have to speak it. It runs in the browser, works on phones, and uses your own [OpenRouter](https://openrouter.ai) key.
 
-It's a static site with no backend. You bring your own [OpenRouter](https://openrouter.ai) key, and the page calls OpenRouter directly.
+### [▶ Open the app](https://tonvak.github.io/fluent/)
 
-## Set up
+| Get a word | See what to fix |
+| :---: | :---: |
+| <img src="docs/word.jpg" width="280" alt="A card with the word פדיחה, an example sentence, a question and two helper words"> | <img src="docs/feedback.jpg" width="280" alt="Feedback with the text, a missing word, a mistake and a better phrasing"> |
 
-1. **Get a key.** Create one at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Make a separate key for this app, give it a small spending limit, and turn off auto top-up.
-2. **Add credit.** OpenRouter refuses recordings when your balance is under $0.50. Typed rounds and the word helper work below that.
-3. **Put it on GitHub Pages.** Push this repo to GitHub, then go to Settings → Pages → Deploy from a branch → `main`, `/ (root)`. There is no build step.
-4. **Open the Pages URL on your phone.** To install it, use Share → Add to Home Screen (iPhone) or the Install option in the browser menu (Android).
+<sub>The feedback shown is sample data.</sub>
 
-On iPhone, install the app before you set it up. The installed app and Safari keep separate data, so your key and words don't carry over. Export and import moves the words.
+## How a round works
+
+1. **Deal a word.** You get an example sentence, a question to get you going and two helper words.
+2. **Talk** for 30 seconds, 1, 3 or 5 minutes. You can finish your thought after the timer ends, up to 10 minutes. You can also type.
+3. **Press Analyze.** Nothing is sent before that. You get back:
+   - the text of what you said
+   - **the word you were looking for**, if you asked "איך אומרים…" or switched to English
+   - **mistakes**, checked a second time to weed out wrong corrections
+   - **better ways to say it**, even where you weren't wrong
+   - a **lifeline**, a phrase that buys you time to think
+
+Words you save with **+** come back just before you'd forget them. Practiced words don't repeat until you've been through the rest of the deck.
+
+## Getting started
+
+1. Create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Make a separate one for this app with a low spending limit, and turn off auto top-up.
+2. Add credit. OpenRouter only accepts recordings when your balance is at least $0.50. Typed rounds work below that.
+3. [Open the app](https://tonvak.github.io/fluent/) and paste your key.
+
+**On your phone:** use Share → Add to Home Screen on iPhone, or Install app in the browser menu on Android. On iPhone, install it before you set it up, because the installed app and Safari keep separate data.
+
+## Use your own words
+
+Open **Words → Paste my words** and put one word or phrase on each line. A meaning and an example are optional:
+
+```
+פדיחה
+חמקמק - elusive
+לפרגן - to be generous with praise - קשה לו לפרגן.
+```
+
+Missing meanings and examples are filled in the first time a word is dealt. You can edit the list at any time without losing progress, and play from the built-in deck, your list or both.
+
+To get started, paste [`lists/rich.txt`](lists/rich.txt), a list of richer, less basic words.
+
+The built-in deck and this list were written by AI and haven't been reviewed by a native speaker.
 
 ## Privacy
 
-When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. Nothing is sent before that, and the app never stores a recording, plays it back or keeps the text. Rounds stop at 10 minutes. Don't say anything private.
-
-The key, saved words and progress stay in your browser. Exports never include the key. There are no analytics; the only third parties are OpenRouter and Google Fonts.
+- Your key, words and progress stay in your browser. Backups never include the key.
+- Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. The app doesn't store them, or the text of what you said.
+- There are no analytics. The only outside services are OpenRouter and Google Fonts.
+- Don't say anything private. Model providers have their own data policies.
 
 ## Run it locally
+
+You need Node 20.11 or newer. There's nothing to install and no build step.
 
 ```
 npm start        # http://localhost:8080
 npm test
 ```
 
-No install is needed, only Node 20.11 or newer. The server also runs a fake OpenRouter, so you can try everything without a key or credits. In the browser console:
+The server includes a fake OpenRouter, so you can try everything without a key or credit. Run this in the browser console, reload, and save any text as your key:
 
 ```js
 localStorage['shotef.baseUrl'] = location.origin + '/mock'
 ```
 
-Then save any text as your key. `bad`, `broke`, `busy` and `garbled` trigger the error cases. Remove the item to go back to the real service.
+The keys `bad`, `broke`, `busy` and `garbled` trigger error cases. Remove the item to go back to the real service.
 
-## How it fits together
+To host your own copy, fork the repo and go to Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+
+## How it's built
+
+Plain HTML, CSS and JavaScript modules, with no framework, dependencies or backend.
 
 | File | Job |
 | --- | --- |
-| `js/api.js` | Every OpenRouter call. Change `BASE_URL` to move to a backend, and add the new address to the `connect-src` rule in `index.html` |
+| `js/api.js` | Every OpenRouter call. To use another address, change `BASE_URL` here and `connect-src` in `index.html` |
 | `js/audio.js` | Recording, and conversion to 16 kHz mono WAV |
-| `js/prompts.js`, `js/check.js` | Prompts, fix filtering, and the second-opinion pass |
-| `js/tts.js` | Speech, with an IndexedDB cache |
-| `js/deck.js`, `js/mylist.js` | Word lists: built-in, pasted, and the list editor |
-| `js/store.js`, `js/srs.js` | Local data, export/import, forgetting curve |
-| `js/play.js`, `js/settings.js`, `js/views.js`, `js/onboarding.js` | Screens |
-| `sw.js` | Offline app shell. Add new files to its `SHELL` list |
+| `js/prompts.js`, `js/check.js` | Prompts, filtering of corrections and the second check |
+| `js/tts.js` | Reading words aloud, with a local cache |
+| `js/deck.js`, `js/mylist.js` | Word lists and the list editor |
+| `js/store.js`, `js/srs.js` | Saved data, backups, word picking and the forgetting curve |
+| `js/play.js`, `js/views.js`, `js/settings.js`, `js/onboarding.js` | Screens |
+| `sw.js` | Offline support. Add new files to its `SHELL` list |
 
-**Debug panel:** tap the version number at the bottom of Settings five times. It shows prompts, raw answers, dropped fixes, timing and cost for the last round.
+**Debug panel:** tap the version number at the bottom of Settings five times to see the last round's prompts, raw answers, dropped corrections, timing and cost.
 
-## The word deck
-
-`data/words.json` has about 300 words and phrases picked to start a story: awkward moments, gossip, slang, bad decisions. Each has an example sentence. Claude wrote them all, and a native speaker hasn't reviewed them yet.
-
-To play with your own words, open **Words → Paste my words** in the app. Put one word per line, optionally followed by a meaning: `פדיחה - embarrassing moment`. Missing meanings and examples are filled in the first time a word is dealt. Progress belongs to the word, so editing the list doesn't reset it.
-
-`lists/rich.txt` is a ready-made list of richer, non-basic words.
-
-To add more words from a real frequency list, which needs OpenRouter credit:
+**Editing the built-in deck:** run `npm start` and open `http://localhost:8080/scripts/deck-review.html` to delete words. `scripts/build-deck.mjs` adds words from a frequency list and needs OpenRouter credit:
 
 ```
 OPENROUTER_API_KEY=... node scripts/build-deck.mjs --limit 100   # cheap trial, leaves the deck alone
 OPENROUTER_API_KEY=... node scripts/build-deck.mjs --budget 5    # full run, stops at $5
 ```
 
-In PowerShell, set the key first with `$env:OPENROUTER_API_KEY = '...'`.
+## License
 
-To prune the deck by hand, run `npm start` and open `http://localhost:8080/scripts/deck-review.html`.
+The code is under the [MIT License](LICENSE).
 
-## Credits
-
-Word frequencies come from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (`content/2018/he`), built from [OpenSubtitles 2018](http://opus.nlpl.eu/OpenSubtitles2018.php). Its content is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so `data/words.json` is shared under the same license.
+`scripts/build-deck.mjs` uses [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, built from [OpenSubtitles 2018](http://opus.nlpl.eu/OpenSubtitles2018.php). That list is licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which also applies to words you add with the script.
