@@ -82,8 +82,8 @@ nav.locked { opacity: .3; pointer-events: none; }
 .spark.waiting { direction: ltr; font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
 .chips:empty { display: none; }
-.chip { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding-inline-start: 16px; }
-.chip b { font: 400 19px var(--big); margin-inline-end: 6px; }
+.chip { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding-inline-start: 16px; }
+.chip b { font: 400 19px var(--big); }
 .chip small { color: var(--mute); font-size: 13px; }
 .chip.rev { border-style: dashed; border-color: var(--red); }
 .chip.hit { border-color: var(--grn); background: color-mix(in srgb, var(--grn) 12%, transparent); }

@@ -12,7 +12,7 @@ const pending = new Map();
 let unlocked = false, turn = 0;
 
 // iOS only lets an element play after an async fetch if it was first started inside a tap.
-function unlock() {
+export function unlockAudio() {
   if (unlocked) return;
   unlocked = true;
   player.src = SILENCE;
@@ -76,7 +76,7 @@ export async function say(rawText) {
   const text = strip(rawText);
   if (!text) return;
   stopSpeaking();
-  unlock();
+  unlockAudio();
   const mine = turn;
   if (!hasKey()) return sayOnDevice(text);
   let url;
@@ -91,7 +91,7 @@ export async function say(rawText) {
 
 export async function sayWith(model, voice, text) {
   stopSpeaking();
-  unlock();
+  unlockAudio();
   const mine = turn;
   await play(await clipUrl(text, model, voice), mine);
 }
