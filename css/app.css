@@ -61,6 +61,7 @@ nav.locked { opacity: .3; pointer-events: none; }
 .round.plain::before { content: none; }
 .round[aria-pressed=true] { color: var(--red); }
 .round[aria-pressed=true] svg { fill: currentColor; }
+[data-say][aria-busy=true] { animation: wait .7s ease-in-out infinite alternate; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
 .row.start { justify-content: flex-start; margin: 12px 0; }
 .inline { display: flex; gap: 8px; }
@@ -194,6 +195,7 @@ dialog .steps { color: var(--mute); font-size: 13px; margin-bottom: 6px; }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 @keyframes pop { from { transform: scale(.7); opacity: 0; } }
 @keyframes bump { 40% { transform: scale(1.6); } }
+@keyframes wait { to { opacity: .35; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
 @media (prefers-reduced-motion: reduce) {

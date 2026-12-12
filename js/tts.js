@@ -96,11 +96,6 @@ export async function sayWith(model, voice, text) {
   await play(await clipUrl(text, model, voice), mine);
 }
 
-export function prefetch(texts) {
-  if (!hasKey() || !navigator.onLine) return;
-  for (const text of texts.map(strip)) if (text) clipUrl(text).catch(() => {});
-}
-
 export const clearClips = () => {
   urls.forEach(url => URL.revokeObjectURL(url));
   urls.clear();

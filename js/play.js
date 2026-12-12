@@ -5,7 +5,7 @@ import { activeDeck, loadBuiltIn } from './deck.js';
 import { dealPrompt } from './prompts.js';
 import { db, settings, setSetting, persist, markDealt, fillWord, addRound, removeItem } from './store.js';
 import { dueWords, pickWord, review, level, totals } from './srs.js';
-import { prefetch, stopSpeaking } from './tts.js';
+import { stopSpeaking } from './tts.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
 import { fixPair, transcriptBlock } from './views.js';
@@ -70,7 +70,6 @@ async function deal() {
       dealt.ex ||= strip(r.ex);
       fillWord(dealt.he, dealt).catch(e => toast(e.message));
     }
-    prefetch([dealt.he, dealt.spark, ...dealt.helpers.map(h => h.he)]);
   } catch (e) {
     if (card === dealt) showError(`No helper words this time. ${e.message}`);
   }

@@ -90,6 +90,10 @@ export function initSharedButtons(onSaved) {
     if (saveEl) {
       await saveFrom(saveEl);
       onSaved();
-    } else if (sayEl) speak(sayEl.dataset.say);
+    } else if (sayEl) {
+      sayEl.setAttribute('aria-busy', 'true');
+      await speak(sayEl.dataset.say);
+      sayEl.removeAttribute('aria-busy');
+    }
   });
 }
