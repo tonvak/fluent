@@ -78,6 +78,8 @@ nav.locked { opacity: .3; pointer-events: none; }
 .word { font: 400 clamp(46px, 14vw, 80px)/1.1 var(--big); overflow-wrap: anywhere; }
 .word.long { font-size: clamp(34px, 10vw, 56px); }
 .mean { margin-top: 16px; min-height: 48px; padding: 6px 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); font-size: 15px; }
+.example { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 14px; font-size: 19px; line-height: 1.5; direction: rtl; }
+.example:empty { display: none; }
 .spark { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 14px; min-height: 48px; color: var(--mute); font-size: 18px; direction: rtl; }
 .spark.waiting { direction: ltr; font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }

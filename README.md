@@ -50,9 +50,9 @@ Then save any text as your key. `bad`, `broke`, `busy` and `garbled` trigger the
 
 ## The word deck
 
-`data/words.json` is a starter deck of about 1,300 words written by Claude. Every word in it was checked against the frequency list below, in its own form or without a one-letter prefix, so nothing is invented. It hasn't been reviewed by a native speaker.
+`data/words.json` has about 300 words and phrases picked to start a story: awkward moments, gossip, slang, bad decisions. Each has an example sentence. Claude wrote them all, and a native speaker hasn't reviewed them yet.
 
-To build the full 2,000–4,000 word deck straight from the list, which needs OpenRouter credit:
+To add more words from a real frequency list, which needs OpenRouter credit:
 
 ```
 OPENROUTER_API_KEY=... node scripts/build-deck.mjs --limit 100   # cheap trial, leaves the deck alone

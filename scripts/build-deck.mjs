@@ -1,4 +1,4 @@
-// Builds data/words.json from a real frequency list. Run offline, never shipped to the browser.
+// Adds words from a real frequency list to data/words.json, keeping what is already there. Run offline, never shipped to the browser.
 //   OPENROUTER_API_KEY=... node scripts/build-deck.mjs [--limit 120] [--budget 5] [--model id]
 // Progress is cached in scripts/.cache, so a stopped run continues where it left off.
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ if (!key) {
 const prompt = words => `You are a native Israeli Hebrew speaker building a word deck for a speaking game. The players already know beginner Hebrew.
 Below are tokens from movie subtitles. Many are inflected forms, names, places, function words, typos or rare words.
 
-For each token, decide: is it a form of a real, common word that Israelis use in everyday casual conversation, and is it worth talking about for a minute? Skip names, places, numbers, pronouns, prepositions, function words, literary or formal words, subtitle junk and beginner words. If you are not sure, skip it.
+For each token, decide: is it a form of a real, common word that Israelis use in everyday casual conversation, and does it instantly bring up a story, a strong opinion, gossip or an awkward memory? Be picky: most tokens fail. Skip dull objects, foods, animals, body parts, tools and plain actions such as zipper, cucumber or to fold. Skip names, places, numbers, pronouns, prepositions, function words, literary or formal words, subtitle junk and beginner words. If you are not sure, skip it.
 
 For each one you keep, return:
 - "token": the token exactly as given
@@ -41,8 +41,9 @@ For each one you keep, return:
 - "en": English gloss, 1-3 words
 - "pos": noun, verb, adj or expr
 - "level": B1, B2 or C1
+- "ex": one short, funny or relatable sentence, at most 12 words, that an Israeli would really say with this word. No nikud
 
-Return ONLY JSON: {"keep":[{"token":"","he":"","en":"","pos":"","level":""}]}
+Return ONLY JSON: {"keep":[{"token":"","he":"","en":"","pos":"","level":"","ex":""}]}
 
 Tokens:
 ${words.join('\n')}`;
@@ -119,12 +120,12 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: PARALLEL }, worker));
 
-const deck = new Map();
+const deck = new Map(JSON.parse(fs.readFileSync(deckFile, 'utf8')).map(word => [word.he, word]));
 const kept = done.flatMap(d => d.keep).sort((a, b) => ranks.get(a.token) - ranks.get(b.token));
-for (const { he, en, pos, level } of kept) {
+for (const { he, en, pos, level, ex } of kept) {
   const word = strip(he);
-  if (!/^[א-ת'׳" ]{2,}$/.test(word) || !strip(en) || !POS.includes(pos) || !LEVELS.includes(level) || deck.has(word)) continue;
-  deck.set(word, { he: word, en: strip(en), pos, level });
+  if (!/^[א-ת'׳" ]{2,}$/.test(word) || !strip(en) || !strip(ex) || !POS.includes(pos) || !LEVELS.includes(level) || deck.has(word)) continue;
+  deck.set(word, { he: word, en: strip(en), pos, level, ex: strip(ex) });
 }
 
 if (stopReason) console.warn(`Stopped early: ${stopReason}. Run again to continue.`);

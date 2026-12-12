@@ -50,7 +50,8 @@
       paint();
       showCount();
     };
-    body.append(he, en);
+    const ex = Object.assign(document.createElement('div'), { className: 'he', lang: 'he', dir: 'rtl', textContent: word.ex || '' });
+    body.append(he, en, ex);
     row.append(body, button);
     paint();
     return { word, row };

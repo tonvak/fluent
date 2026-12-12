@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 const memory = new Map();
 globalThis.localStorage = {
@@ -95,4 +96,13 @@ test('backups reject foreign files and never contain the key', () => {
   assert.throws(() => parseBackup('nope'));
   setKey('sk-or-secret');
   assert.ok(!JSON.stringify(exportData()).includes('sk-or'));
+});
+
+test('every deck word is unique and has a gloss and an example', async () => {
+  const deck = JSON.parse(await readFile(new URL('../data/words.json', import.meta.url), 'utf8'));
+  assert.equal(new Set(deck.map(w => w.he)).size, deck.length);
+  for (const w of deck) {
+    assert.ok(w.he && w.en && w.ex, w.he);
+    assert.equal(strip(w.he + w.ex), w.he + w.ex);
+  }
 });

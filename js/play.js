@@ -61,7 +61,7 @@ async function deal() {
     return;
   }
   const dealt = card = {
-    he: word.he, en: word.en, helpers: [], spark: '', loading: hasKey(),
+    he: word.he, en: word.en, ex: word.ex || '', helpers: [], spark: '', loading: hasKey(),
     review: dueWords(db.words, 3).map(({ id, he, en }) => ({ id, he, en })),
   };
   markDealt(card.he).catch(e => toast(e.message));
@@ -105,6 +105,7 @@ function renderCard(used = []) {
   $('word').classList.toggle('long', card.he.length > 8);
   $('saveWord').innerHTML = saveButton('word', card);
   $('sayWord').innerHTML = speaker(card.he);
+  $('example').innerHTML = card.ex ? hebrew(card.ex) + speaker(card.ex) : '';
   $('spark').classList.toggle('waiting', !!card.loading);
   $('spark').innerHTML = card.loading ? '<span class="spin"></span>Finding helper words…'
     : card.spark ? hebrew(card.spark) + speaker(card.spark) : '';
