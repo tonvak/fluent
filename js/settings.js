@@ -123,7 +123,7 @@ async function runKeyTest() {
   $('testKey').disabled = true;
   keyStatus('Testing…');
   try {
-    keyStatus(`Key works. ${balanceText(await testKey(settings.dealModel))}`, 'ok');
+    keyStatus(`Key works and is saved in this browser. ${balanceText(await testKey(settings.dealModel))}`, 'ok');
   } catch (e) { keyStatus(e.message, 'bad'); }
   $('testKey').disabled = false;
 }
@@ -219,7 +219,8 @@ export function openSettings() {
 }
 
 export function initSettings(onImported) {
-  $('key').onchange = () => { setKey($('key').value); showKeyInfo(); };
+  $('key').oninput = () => setKey($('key').value);
+  $('key').onchange = showKeyInfo;
   $('showKey').onclick = () => {
     const show = $('key').type === 'password';
     $('key').type = show ? 'text' : 'password';
