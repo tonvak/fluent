@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 
 const memory = new Map();
@@ -22,6 +23,8 @@ const { strip } = await import('../js/text.js');
 const { t, detectLang } = await import('../js/i18n.js');
 const { RU } = await import('../js/ru.js');
 const { reportText } = await import('../js/report.js');
+const { qrGrid } = await import('../js/qr.js');
+const { pack, packKey, unpack, encode, decode, isLocked, newCode, toLink, fromLink } = await import('../js/synccode.js');
 const DAY = 864e5;
 
 test('strip removes nikud', () => assert.equal(strip('שָׁלוֹם'), 'שלום'));
@@ -251,4 +254,66 @@ test('the report lists mistakes but not what was said', () => {
     '   Questions and missing words:', '   to blush — להסמיק — to blush', '',
     '2. פדיחה · 30s · typed · not analyzed', '', 'Corrections were made by AI and may be wrong.',
   ].join('\n'));
+});
+
+// Fingerprints of codes that the jsQR scanner read back correctly.
+const SCANNED = { 17: 'ce0b7eb8ca8c768d', 150: '3912c05bbf35c303', 700: '33574994175fe134', 1500: '8d70d7f95a24e419' };
+
+test('QR codes still look like the ones a real scanner could read', () => {
+  for (const [length, print] of Object.entries(SCANNED)) {
+    const text = Array.from({ length: Number(length) }, (_, i) => 'aZ09-_.#'[(i * 7 + Number(length)) % 8]).join('');
+    assert.equal(createHash('sha256').update(qrGrid(text).flat().map(Number).join('')).digest('hex').slice(0, 16), print, `length ${length}`);
+  }
+  assert.throws(() => qrGrid('x'.repeat(3000)));
+});
+
+const PAGE = 'https://tonvak.github.io/fluent/';
+const phone = {
+  words: [{ id: 'a', he: 'פדיחה', en: 'blunder', S: 2.123456, last: 1.7e12, reps: 3, added: 1.6e12 }],
+  phrases: [{ id: 'b', he: 'מה שקרה זה ש', en: 'what happened', uses: 2, added: 1.6e12 }],
+  flags: [], mine: [{ id: 'גחמה', he: 'גחמה', en: 'whim', ex: 'סתם גחמה.' }],
+  profile: { devices: { phone: { secs: 2400, days: { '2026-12-11': 2 }, practiced: { 'פדיחה': 2 } } }, recent: [] },
+};
+
+test('a sync link carries everything', async () => {
+  const data = await encode(pack(phone, 'sk-or-test')), link = toLink(data, PAGE);
+  assert.ok(link.startsWith(`${PAGE}#sync=`));
+  assert.equal(isLocked(data), false);
+  assert.equal(fromLink(`look: ${link} `), data);
+  assert.equal(fromLink('https://example.com'), null);
+  const { backup, key } = unpack(await decode(fromLink(link)));
+  const read = parseBackup(backup);
+  assert.equal(key, 'sk-or-test');
+  assert.equal(read.words[0].he, 'פדיחה');
+  assert.equal(read.words[0].S, 2.12);
+  assert.equal(read.mine[0].ex, 'סתם גחמה.');
+  assert.deepEqual(read.profile.devices, phone.profile.devices);
+  assert.equal(unpack(pack(phone)).key, '');
+});
+
+test('syncing both ways, twice, gives both devices the same totals', () => {
+  const laptop = { words: [], phrases: [], flags: [], mine: [], profile: { devices: { laptop: { secs: 1500, days: { '2026-12-12': 1 }, practiced: { 'פדיחה': 1 } } }, recent: [] } };
+  const send = (from, to) => mergeData(to, parseBackup(unpack(pack(from)).backup));
+  let a = phone, b = laptop;
+  for (let i = 0; i < 2; i++) { b = send(a, b); a = send(b, a); }
+  for (const side of [a, b]) {
+    assert.equal(totals(side.profile).secs, 3900);
+    assert.equal(totals(side.profile).practiced.get('פדיחה'), 3);
+    assert.equal(side.words.length, 1);
+    assert.equal(side.phrases.length, 1);
+  }
+});
+
+test('an invitation holds the key and nothing else', async () => {
+  const { keyOnly, key, backup } = unpack(await decode(await encode(packKey('sk-or-guest'))));
+  assert.deepEqual([keyOnly, key, parseBackup(backup).words.length], [true, 'sk-or-guest', 0]);
+  assert.equal(unpack(pack(phone)).keyOnly, false);
+});
+
+test('a locked link opens only with its code', async () => {
+  const code = newCode(), data = await encode(pack(phone, 'sk-or-test'), code);
+  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(isLocked(data), true);
+  assert.equal(unpack(await decode(data, code.toLowerCase().replace('-', ' '))).key, 'sk-or-test');
+  await assert.rejects(decode(data, 'AAAA-AAAA'));
 });

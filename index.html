@@ -116,6 +116,10 @@
       <label class="field">Voice<select id="voiceSelect"></select><input id="voiceText" placeholder="Voice id" autocapitalize="off" hidden></label>
       <button class="btn ghost" id="compareBtn">Compare voices</button>
 
+      <h3>Sync your devices</h3>
+      <p class="note">Moves your words, minutes, streak and key to another phone or computer.</p>
+      <div class="row start"><button class="btn" id="sendBtn">Send to another device</button><button class="btn ghost" id="receiveBtn">Get from another device</button></div>
+
       <h3>Your data</h3>
       <div class="row start"><button class="btn ghost" id="exportBtn">Export</button><button class="btn ghost" id="shareBtn" hidden>Share backup</button><button class="btn ghost" id="importBtn">Import</button><input type="file" id="importFile" accept="application/json,.json" hidden></div>
       <details class="fold"><summary>Flagged fixes <span id="flagCount"></span></summary><div class="list" id="flagList"></div></details>
@@ -125,6 +129,8 @@
       <p class="note">When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. This app never stores it, plays it back or keeps the text. Don’t say anything private. Your key, words and progress stay in this browser.</p>
 
       <div id="debug" hidden>
+        <h3>Share the app with a key</h3>
+        <div class="row start"><button class="btn ghost" id="inviteBtn">Make a link</button></div>
         <h3>Debug: last round</h3>
         <div class="row start"><button class="btn ghost" id="copyDebug">Copy debug info</button></div>
         <div id="debugBody"></div>

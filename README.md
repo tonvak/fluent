@@ -29,6 +29,22 @@ Words you save with **+** come back just before you'd forget them. Practiced wor
 
 **Words → Today's report** lists the rounds you played today. Tick the words you want and press **Copy report** to get their times, mistakes and corrections as plain text. The list is cleared when a new day starts, and it never includes the full text of what you said.
 
+## Sync your phone and computer
+
+1. On the device that has your words, open **Settings → Send to another device**.
+2. **To a phone:** point its camera at the QR code and open the link. **To a computer:** press **Copy link**, send it to yourself and open it there.
+3. The other device shows what it's about to add. After that, **Send back** updates the first device too.
+
+It moves your saved words, lifelines, word list, minutes and streak, and your OpenRouter key if you leave that ticked. Every device keeps its own counters, so syncing in any order, or twice, never counts anything double. A word you deleted on one device comes back if the other one still has it.
+
+A link that holds your key is encrypted and opens only with the code shown next to it. The QR code isn't, so show it only to your own device. There's no server: everything sits in the part of the link after `#`, which browsers don't send anywhere.
+
+An app installed on an iPhone keeps separate data from Safari. Copy the link and paste it inside the app, under **Settings → Get from another device**.
+
+### Share the app with a key
+
+To let someone practice on your credit, tap the version number at the bottom of Settings five times and press **Make a link**. The link holds a key and none of your words. It isn't encrypted, and whoever has it can read the key, so use a separate one with a low limit and delete it on OpenRouter when you're done.
+
 ## English or Russian
 
 The app follows your browser's language and uses English if that is neither English nor Russian. The **EN / RU** button at the top switches it. Meanings of the built-in words and the AI's explanations switch too.
@@ -60,7 +76,7 @@ The built-in deck and this list were written by AI and haven't been reviewed by 
 ## Privacy
 
 - The AI is only used when you tap something: Analyze, a speaker, Get helper words, or a test in Settings.
-- Your key, words and progress stay in your browser. Backups never include the key.
+- Your key, words and progress stay in your browser unless you sync them to another device. Backup files never include the key.
 - Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. The app doesn't store them, or the text of what you said. Corrections from today's rounds are kept for the report until the day ends.
 - There are no analytics. The only outside services are OpenRouter and Google Fonts.
 - Don't say anything private. Model providers have their own data policies.
@@ -93,6 +109,7 @@ Plain HTML, CSS and JavaScript modules, with no framework, dependencies or backe
 | `js/api.js` | Every OpenRouter call. To use another address, change `BASE_URL` here and `connect-src` in `index.html` |
 | `js/audio.js` | Recording, and conversion to 16 kHz mono WAV |
 | `js/prompts.js`, `js/check.js` | Prompts, filtering of corrections and the second check |
+| `js/sync.js`, `js/synccode.js`, `js/qr.js` | Sync screens, the contents of a sync link, and drawing QR codes |
 | `js/report.js` | Today's report |
 | `js/i18n.js`, `js/ru.js` | Language switch and Russian texts, keyed by the English ones |
 | `js/tts.js` | Reading words aloud, with a local cache |
