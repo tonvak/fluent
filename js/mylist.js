@@ -32,7 +32,9 @@ export async function renderMyList() {
 function editList() {
   const dialog = openDialog(`
     <h2>My words</h2>
-    <p>One word or phrase per line. Add a meaning after a dash if you want: <span class="he" lang="he" dir="rtl">פדיחה - embarrassing moment</span>. Anything missing is filled in when the word is dealt.</p>
+    <p>One word or phrase per line. Add a meaning after a dash if you want, like this:</p>
+    <p class="he center" lang="he" dir="rtl">פדיחה - embarrassing moment</p>
+    <p>Anything missing is filled in when the word is dealt.</p>
     <textarea class="he wordlist" lang="he" dir="rtl" spellcheck="false" autocapitalize="off" aria-label="My words"></textarea>
     <p class="note" id="listStatus" role="status"></p>
     <p class="note">Editing or removing a word never resets its progress.</p>
