@@ -2,6 +2,8 @@
 
 A timed Hebrew speaking game for people who understand everyday Israeli Hebrew and want to speak it fluently. Get a word, talk until the timer runs out, take the fixes.
 
+**Play it:** https://tonvak.github.io/fluent/
+
 It's a static site with no backend. You bring your own [OpenRouter](https://openrouter.ai) key, and the page calls OpenRouter directly.
 
 ## Set up
