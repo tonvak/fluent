@@ -2,8 +2,8 @@ import { chatJson, hasKey } from './api.js';
 import { Recorder, toWav, toBase64, micHelp, micSupported } from './audio.js';
 import { checkRound } from './check.js';
 import { dealPrompt } from './prompts.js';
-import { db, settings, setSetting, persist, findWord, markDealt, addSession, removeItem } from './store.js';
-import { dueWords, review, level } from './srs.js';
+import { db, settings, setSetting, persist, markDealt, addSession, removeItem } from './store.js';
+import { dueWords, pickWord, review, level } from './srs.js';
 import { prefetch, stopSpeaking } from './tts.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
@@ -42,20 +42,13 @@ async function loadDeck() {
   return deck;
 }
 
-function pickWord(words) {
-  const recent = new Set(db.profile.recent);
-  const fresh = words.filter(w => !recent.has(w.he) && !findWord(w.he));
-  const pool = fresh.length ? fresh : words;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-
 async function deal() {
   showError();
   showResult();
   dropTake();
   let word;
   try {
-    word = pickWord(await loadDeck());
+    word = pickWord(await loadDeck(), db);
   } catch {
     showError('Couldn’t load the word deck. Check your connection and try again.');
     return;

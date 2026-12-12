@@ -11,7 +11,7 @@ globalThis.localStorage = {
 
 const { extractJson, setKey } = await import('../js/api.js');
 const { filterFixes, applyVerdicts } = await import('../js/check.js');
-const { recall, review, dueWords, streak, level, dayKey } = await import('../js/srs.js');
+const { recall, review, dueWords, pickWord, streak, level, dayKey } = await import('../js/srs.js');
 const { mergeData, parseBackup, exportData } = await import('../js/store.js');
 const { strip } = await import('../js/text.js');
 const DAY = 864e5;
@@ -105,4 +105,23 @@ test('every deck word is unique and has a gloss and an example', async () => {
     assert.ok(w.he && w.en && w.ex, w.he);
     assert.equal(strip(w.he + w.ex), w.he + w.ex);
   }
+});
+
+test('practiced words wait until the rest of the deck had a turn', () => {
+  const deck = Array.from({ length: 299 }, (_, i) => ({ he: `w${i}` }));
+  const db = { profile: { recent: [] }, words: [{ he: 'w0' }], sessions: [] };
+  const play = () => {
+    const { he } = pickWord(deck, db);
+    db.profile.recent = [...db.profile.recent, he].slice(-80);
+    db.sessions.push({ word: he });
+    return he;
+  };
+  const firstPass = new Set(Array.from({ length: 298 }, play));
+  assert.equal(firstPass.size, 298);
+  assert.ok(!firstPass.has('w0'));
+  assert.ok(firstPass.has(play()));
+
+  db.profile.recent = [];
+  db.words = deck;
+  assert.ok(pickWord(deck, db).he);
 });

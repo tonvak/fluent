@@ -52,3 +52,16 @@ export function level(secs) {
   const next = LEVELS[index + 1];
   return { index, name, progress: next ? (secs - from) / (next[0] - from) : 1, next: next?.[1], secsLeft: next ? next[0] - secs : 0 };
 }
+
+// Prefers the least-practiced words, so nothing repeats before the rest of the deck has had a turn.
+export function pickWord(deck, { profile, words, sessions }) {
+  const skip = new Set([...profile.recent, ...words.map(w => w.he)]);
+  const fresh = deck.filter(w => !skip.has(w.he));
+  const candidates = fresh.length ? fresh : deck;
+  const rounds = new Map();
+  for (const { word } of sessions) rounds.set(word, (rounds.get(word) || 0) + 1);
+  const timesPracticed = w => rounds.get(w.he) || 0;
+  const fewest = candidates.reduce((min, w) => Math.min(min, timesPracticed(w)), Infinity);
+  const pool = candidates.filter(w => timesPracticed(w) === fewest);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
