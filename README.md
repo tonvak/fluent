@@ -42,6 +42,7 @@ Then save any text as your key. `bad`, `broke`, `busy` and `garbled` trigger the
 | `js/audio.js` | Recording, and conversion to 16 kHz mono WAV |
 | `js/prompts.js`, `js/check.js` | Prompts, fix filtering, and the second-opinion pass |
 | `js/tts.js` | Speech, with an IndexedDB cache |
+| `js/deck.js`, `js/mylist.js` | Word lists: built-in, pasted, and the list editor |
 | `js/store.js`, `js/srs.js` | Local data, export/import, forgetting curve |
 | `js/play.js`, `js/settings.js`, `js/views.js`, `js/onboarding.js` | Screens |
 | `sw.js` | Offline app shell. Add new files to its `SHELL` list |
@@ -51,6 +52,8 @@ Then save any text as your key. `bad`, `broke`, `busy` and `garbled` trigger the
 ## The word deck
 
 `data/words.json` has about 300 words and phrases picked to start a story: awkward moments, gossip, slang, bad decisions. Each has an example sentence. Claude wrote them all, and a native speaker hasn't reviewed them yet.
+
+To play with your own words, open **Words → Paste my words** in the app. Put one word per line, optionally followed by a meaning: `פדיחה - embarrassing moment`. Missing meanings and examples are filled in the first time a word is dealt. Progress belongs to the word, so editing the list doesn't reset it.
 
 To add more words from a real frequency list, which needs OpenRouter credit:
 

@@ -28,7 +28,7 @@ const CHECK = {
   tip: 'Open with the moment it went wrong, then rewind.',
 };
 const VERIFY = { results: [0, 1, 2, 3].map(id => ({ id, verdict: id === 3 ? 'drop' : 'keep', reason: id === 3 ? 'The original is fine' : 'Clear mistake' })) };
-const DEAL = { helpers: [{ he: 'סוֹפֶּר', en: 'supermarket' }, { he: 'קופה', en: 'checkout' }], spark: 'מה הדבר הכי מוזר שקנית פעם?' };
+const DEAL = { helpers: [{ he: 'סוֹפֶּר', en: 'supermarket' }, { he: 'קופה', en: 'checkout' }], spark: 'מה הדבר הכי מוזר שקנית פעם?', en: 'filled meaning', ex: 'משפט לדוגמה שהגיע מהמודל.' };
 
 const chatModel = (id, name, audio, created) => ({
   id, name, created, architecture: { input_modalities: audio ? ['text', 'audio'] : ['text'], output_modalities: ['text'] },

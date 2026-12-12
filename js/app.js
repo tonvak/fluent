@@ -2,13 +2,14 @@ import { db, load } from './store.js';
 import { level, streak } from './srs.js';
 import { initPlay, renderLifelines } from './play.js';
 import { initViews, renderWords, renderHistory } from './views.js';
+import { initMyList, renderMyList } from './mylist.js';
 import { initSettings, openSettings, refreshCatalog } from './settings.js';
 import { initDebug } from './debug.js';
 import { maybeOnboard, showAbout } from './onboarding.js';
 import { $, duration, initSharedButtons } from './ui.js';
 
 const VERSION = '0.1.0';
-const ON_OPEN = { words: renderWords, history: renderHistory, settings: openSettings };
+const ON_OPEN = { words: () => { renderWords(); renderMyList(); }, history: renderHistory, settings: openSettings };
 
 function renderProgress() {
   const { secs, days } = db.profile;
@@ -38,7 +39,8 @@ function renderAll() {
 
 await load();
 initSharedButtons(renderLifelines);
-initViews(renderLifelines);
+initViews(() => { renderLifelines(); renderMyList(); });
+initMyList();
 initPlay(renderProgress);
 initSettings(renderAll);
 initDebug(VERSION);

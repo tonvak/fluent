@@ -2,11 +2,11 @@ import * as idb from './idb.js';
 import { NEW_STABILITY, dayKey } from './srs.js';
 import { strip, uid } from './text.js';
 
-const LISTS = ['words', 'phrases', 'sessions', 'flags'];
+const LISTS = ['words', 'phrases', 'sessions', 'flags', 'mine'];
 const emptyProfile = () => ({ secs: 0, days: {}, recent: [] });
 const RECENT = 80;
 
-export const db = { words: [], phrases: [], sessions: [], flags: [], profile: emptyProfile() };
+export const db = { words: [], phrases: [], sessions: [], flags: [], mine: [], profile: emptyProfile() };
 
 export const DEFAULTS = {
   dealModel: 'google/gemini-3.5-flash-lite',
@@ -17,6 +17,7 @@ export const DEFAULTS = {
   verify: true,
   keepTranscripts: true,
   duration: 60,
+  deckSource: 'builtin',
 };
 
 const readLocal = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -71,6 +72,18 @@ export function removeItem(list, id) {
   return persist(list);
 }
 
+export function setMine(words) {
+  db.mine = words;
+  return persist('mine');
+}
+
+export function fillWord(he, { en, ex }) {
+  const listed = db.mine.find(w => w.he === he), saved = findWord(he);
+  if (listed) Object.assign(listed, { en: listed.en || en, ex: listed.ex || ex });
+  if (saved) saved.en ||= en;
+  return persist('mine', 'words');
+}
+
 export function markDealt(he) {
   db.profile.recent = [...db.profile.recent.filter(w => w !== he), he].slice(-RECENT);
   return persist('profile');
@@ -109,6 +122,7 @@ const CLEAN = {
     fixes: (Array.isArray(s.fixes) ? s.fixes : []).filter(isRecord), phrase: cleanPair(s.phrase), fluency: num(s.fluency),
   }),
   flags: f => ({ ...f, id: String(f.id) }),
+  mine: w => ({ id: strip(w.he), he: strip(w.he), en: strip(w.en), ex: strip(w.ex) }),
 };
 
 export function parseBackup(text) {
@@ -118,7 +132,7 @@ export function parseBackup(text) {
   const clean = {};
   for (const list of LISTS) {
     clean[list] = (Array.isArray(data[list]) ? data[list] : [])
-      .filter(item => isRecord(item) && item.id && (!['words', 'phrases'].includes(list) || strip(item.he)))
+      .filter(item => isRecord(item) && item.id && (!['words', 'phrases', 'mine'].includes(list) || strip(item.he)))
       .map(CLEAN[list]);
   }
   const p = isRecord(data.profile) ? data.profile : {};
@@ -158,6 +172,7 @@ export function mergeData(mine, theirs) {
     phrases: byHebrew(byId(mine.phrases, theirs.phrases, mostUsed), mostUsed),
     sessions: byId(mine.sessions, theirs.sessions, a => a).sort((a, b) => a.at - b.at),
     flags: byId(mine.flags, theirs.flags, a => a),
+    mine: byId(mine.mine, theirs.mine, (a, b) => ({ ...a, en: a.en || b.en, ex: a.ex || b.ex })),
     profile,
   };
 }

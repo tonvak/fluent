@@ -1,8 +1,9 @@
 import { chatJson, hasKey } from './api.js';
 import { Recorder, toWav, toBase64, micHelp, micSupported } from './audio.js';
 import { checkRound } from './check.js';
+import { activeDeck, loadBuiltIn } from './deck.js';
 import { dealPrompt } from './prompts.js';
-import { db, settings, setSetting, persist, markDealt, addSession, removeItem } from './store.js';
+import { db, settings, setSetting, persist, markDealt, fillWord, addSession, removeItem } from './store.js';
 import { dueWords, pickWord, review, level } from './srs.js';
 import { prefetch, stopSpeaking } from './tts.js';
 import { strip, uid } from './text.js';
@@ -17,7 +18,7 @@ const RING = 282.7;
 const CARD_KEY = 'shotef.card';
 const LIFE_KEY = 'shotef.life';
 
-let deck, card, round, take, starting = false, onProgress = () => {};
+let card, round, take, starting = false, onProgress = () => {};
 
 const readCard = () => { try { return JSON.parse(localStorage.getItem(CARD_KEY)); } catch { return null; } };
 const saveCard = () => localStorage.setItem(CARD_KEY, JSON.stringify(card));
@@ -33,22 +34,13 @@ function showResult(html) {
   $('result').innerHTML = html || '';
 }
 
-async function loadDeck() {
-  if (!deck) {
-    const res = await fetch('data/words.json');
-    if (!res.ok) throw new Error('Couldn’t load the word deck.');
-    deck = await res.json();
-  }
-  return deck;
-}
-
 async function deal() {
   showError();
   showResult();
   dropTake();
   let word;
   try {
-    word = pickWord(await loadDeck(), db);
+    word = pickWord(await activeDeck(), db);
   } catch {
     showError('Couldn’t load the word deck. Check your connection and try again.');
     return;
@@ -73,6 +65,11 @@ async function deal() {
       .filter(h => h.he && h.he !== dealt.he)
       .slice(0, 2);
     dealt.spark = strip(r.spark);
+    if (!dealt.en || !dealt.ex) {
+      dealt.en ||= strip(r.en);
+      dealt.ex ||= strip(r.ex);
+      fillWord(dealt.he, dealt).catch(e => toast(e.message));
+    }
     prefetch([dealt.he, dealt.spark, ...dealt.helpers.map(h => h.he)]);
   } catch (e) {
     if (card === dealt) showError(`No helper words this time. ${e.message}`);
@@ -92,7 +89,8 @@ function renderCard(used = []) {
     return;
   }
   showFace('faceWord');
-  if ($('word').textContent !== card.he) hideMeaning();
+  if ($('word').textContent !== card.he) showMeaning(false);
+  else if ($('mean').dataset.open) showMeaning(true);
   $('word').textContent = card.he;
   $('word').dataset.say = card.he;
   $('word').classList.toggle('long', card.he.length > 8);
@@ -107,9 +105,9 @@ function renderCard(used = []) {
   $('setup').hidden = false;
 }
 
-function hideMeaning() {
-  $('mean').textContent = 'Show meaning';
-  $('mean').dataset.open = '';
+function showMeaning(open) {
+  $('mean').dataset.open = open ? '1' : '';
+  $('mean').textContent = open ? card.en || 'No meaning yet' : 'Show meaning';
 }
 
 function renderDurations() {
@@ -385,11 +383,7 @@ export function initPlay(progressChanged) {
   if (card) card.loading = false;
   $('dealBtn').onclick = deal;
   $('newWord').onclick = () => { if (!take?.checking) deal(); };
-  $('mean').onclick = () => {
-    const open = !$('mean').dataset.open;
-    $('mean').dataset.open = open ? '1' : '';
-    $('mean').textContent = open ? card.en : 'Show meaning';
-  };
+  $('mean').onclick = () => showMeaning(!$('mean').dataset.open);
   $('durations').onclick = e => {
     const button = e.target.closest('[data-s]');
     if (!button) return;
@@ -420,5 +414,5 @@ export function initPlay(progressChanged) {
   renderDurations();
   renderLifelines();
   renderCard();
-  loadDeck().catch(() => {});
+  loadBuiltIn().catch(() => {});
 }

@@ -13,6 +13,8 @@ const { extractJson, setKey } = await import('../js/api.js');
 const { filterFixes, applyVerdicts } = await import('../js/check.js');
 const { recall, review, dueWords, pickWord, streak, level, dayKey } = await import('../js/srs.js');
 const { mergeData, parseBackup, exportData } = await import('../js/store.js');
+const { parseList, listText } = await import('../js/deck.js');
+const { dealPrompt } = await import('../js/prompts.js');
 const { strip } = await import('../js/text.js');
 const DAY = 864e5;
 
@@ -124,4 +126,48 @@ test('practiced words wait until the rest of the deck had a turn', () => {
   db.profile.recent = [];
   db.words = deck;
   assert.ok(pickWord(deck, db).he);
+});
+
+test('pasted lists are read in the shapes people paste', () => {
+  const { words, skipped } = parseList([
+    'פדיחה - embarrassing moment', '2. גחמה | whim | זאת סתם גחמה', 'awkward\tמביך', '• ללכת על ביצים', 'נודניק = nag: chill guy',
+    'דחף, כמיהה, תובנה', 'בקיצור, מה שאני אומר', 'פְּדִיחָה', '', 'hello', `א${'ב'.repeat(60)}`,
+  ].join('\n'));
+  assert.deepEqual(words.map(w => [w.he, w.en, w.ex]), [
+    ['פדיחה', 'embarrassing moment', ''], ['גחמה', 'whim', 'זאת סתם גחמה'], ['מביך', 'awkward', ''], ['ללכת על ביצים', '', ''],
+    ['נודניק', 'nag', 'chill guy'], ['דחף', '', ''], ['כמיהה', '', ''], ['תובנה', '', ''], ['בקיצור, מה שאני אומר', '', ''],
+  ]);
+  assert.equal(skipped.length, 2);
+});
+
+test('editing a list keeps examples and survives a round trip', () => {
+  const first = parseList('גחמה - whim - זאת סתם גחמה\nמביך - awkward: very').words;
+  const again = parseList(listText(first), first).words;
+  assert.deepEqual(again, first);
+  assert.equal(parseList('גחמה - caprice', first).words[0].ex, 'זאת סתם גחמה');
+});
+
+test('a short list rotates instead of repeating', () => {
+  const deck = ['א', 'ב', 'ג', 'ד'].map(he => ({ he }));
+  const db = { profile: { recent: [] }, words: [], sessions: [] };
+  let last;
+  for (let i = 0; i < 40; i++) {
+    const { he } = pickWord(deck, db);
+    assert.notEqual(he, last);
+    db.profile.recent.push(last = he);
+    if (i % 2) db.sessions.push({ word: he });
+  }
+  assert.equal(pickWord([{ he: 'א' }], db).he, 'א');
+});
+
+test('my list is backed up and merged by word', () => {
+  const mine = backup({ mine: [{ id: 'x', he: 'גחמה', en: '' }] });
+  const theirs = backup({ mine: [{ id: 'y', he: 'גחמה', en: 'whim' }, { id: 'z', he: 'מביך' }, { id: 'q', he: '' }] });
+  assert.deepEqual(mergeData(mine, theirs).mine.map(w => [w.id, w.en]), [['גחמה', 'whim'], ['מביך', '']]);
+  assert.ok('mine' in exportData());
+});
+
+test('the deal prompt asks only for what is missing', () => {
+  assert.ok(!dealPrompt({ he: 'גחמה', en: 'whim', ex: 'x' }).includes('"ex"'));
+  assert.match(dealPrompt({ he: 'גחמה', en: '', ex: '' }), /"spark":"","en":"","ex":""\}$/);
 });

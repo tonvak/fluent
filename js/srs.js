@@ -53,14 +53,24 @@ export function level(secs) {
   return { index, name, progress: next ? (secs - from) / (next[0] - from) : 1, next: next?.[1], secsLeft: next ? next[0] - secs : 0 };
 }
 
+export function practiceCounts(sessions) {
+  const counts = new Map();
+  for (const { word } of sessions) counts.set(word, (counts.get(word) || 0) + 1);
+  return counts;
+}
+
 // Prefers the least-practiced words, so nothing repeats before the rest of the deck has had a turn.
+// On a short list only the last half counts as recent, otherwise every word would.
 export function pickWord(deck, { profile, words, sessions }) {
-  const skip = new Set([...profile.recent, ...words.map(w => w.he)]);
-  const fresh = deck.filter(w => !skip.has(w.he));
-  const candidates = fresh.length ? fresh : deck;
-  const rounds = new Map();
-  for (const { word } of sessions) rounds.set(word, (rounds.get(word) || 0) + 1);
-  const timesPracticed = w => rounds.get(w.he) || 0;
+  const inDeck = new Set(deck.map(w => w.he));
+  const recent = new Set(profile.recent.filter(he => inDeck.has(he)).slice(-Math.floor(deck.length / 2)));
+  if (deck.length < 2) recent.clear();
+  const saved = new Set(words.map(w => w.he));
+  const rested = deck.filter(w => !recent.has(w.he));
+  const fresh = rested.filter(w => !saved.has(w.he));
+  const candidates = fresh.length ? fresh : rested;
+  const counts = practiceCounts(sessions);
+  const timesPracticed = w => counts.get(w.he) || 0;
   const fewest = candidates.reduce((min, w) => Math.min(min, timesPracticed(w)), Infinity);
   const pool = candidates.filter(w => timesPracticed(w) === fewest);
   return pool[Math.floor(Math.random() * pool.length)];

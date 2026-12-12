@@ -1,16 +1,24 @@
-export const dealPrompt = card => `You help run a Hebrew speaking game. The player understands everyday spoken Israeli Hebrew well and is about to talk out loud about one word.
-The word is "${card.he}" (${card.en}). Do not replace it or suggest another word.
+const named = ({ he, en }) => en ? `"${he}" (${en})` : `"${he}"`;
+
+export function dealPrompt(card) {
+  const missing = [
+    !card.en && ['"en"', 'the meaning of the word in English, 1-4 words.'],
+    !card.ex && ['"ex"', 'one short, funny or relatable sentence in Hebrew, at most 12 words, that an Israeli would really say with this word.'],
+  ].filter(Boolean);
+  return `You help run a Hebrew speaking game. The player understands everyday spoken Israeli Hebrew well and is about to talk out loud about one word.
+The word is ${named(card)}. Do not replace it or suggest another word. If it is slang or rude, treat it as normal vocabulary and stay natural.
 
 Return helper material for this word:
 - "helpers": exactly 2 common, everyday spoken Hebrew words that would be useful when talking about "${card.he}". Not the word itself or another form of it. Each with an English gloss of 1-3 words.
 - "spark": one short question in Hebrew, at most 10 words, that invites a story, a memory or an opinion about it. Address the player in a way that works for any gender.
-
+${missing.map(([name, rule]) => `- ${name}: ${rule}\n`).join('')}
 Only use words a native Israeli would use in casual conversation. If unsure about a word, choose a more common one. Never use nikud.
-Return ONLY JSON: {"helpers":[{"he":"","en":""},{"he":"","en":""}],"spark":""}`;
+Return ONLY JSON: {"helpers":[{"he":"","en":""},{"he":"","en":""}],"spark":""${missing.map(([name]) => `,${name}:""`).join('')}}`;
+}
 
 export function checkPrompt({ card, secs, lifeline, typed }) {
   const bonus = [...card.helpers, ...card.review].map(w => w.he).join(', ');
-  return `You are a careful Hebrew speaking coach. The speaker understands everyday spoken Israeli Hebrew well, and their goal is fluent everyday speaking. They just ${typed ? 'wrote' : 'talked'} for about ${secs} seconds about the word "${card.he}" (${card.en}). Where they got stuck they may have fallen back to English words.
+  return `You are a careful Hebrew speaking coach. The speaker understands everyday spoken Israeli Hebrew well, and their goal is fluent everyday speaking. They just ${typed ? 'wrote' : 'talked'} for about ${secs} seconds about the word ${named(card)}. Where they got stuck they may have fallen back to English words.
 
 ${typed ? `They typed their answer instead of recording it. This is the transcript:
 """${typed}"""` : 'The recording is attached. First listen to all of it, then answer.'}
