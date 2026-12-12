@@ -167,6 +167,8 @@ ins { text-decoration: none; font-weight: 600; }
 .field { display: block; margin: 12px 0; font-size: 14px; color: var(--mute); }
 select, input:not([type=checkbox]) { width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-size: 16px; }
 .check { display: flex; align-items: center; gap: 14px; min-height: 48px; margin: 10px 0; }
+/* Not type=password: Chrome's password manager fills those with an old key, which then overwrites the new one. */
+.secret { -webkit-text-security: disc; }
 .check input { width: 24px; height: 24px; flex: none; accent-color: var(--grn); }
 .check small { display: block; color: var(--mute); }
 .status { flex: 1 1 200px; font-size: 15px; }

@@ -33,7 +33,7 @@ function keyStep() {
   let tested = getKey();
   const dialog = step(2, 'Your OpenRouter key', `
     <p>The app uses your own key to check your Hebrew and read words aloud. It’s stored only in this browser.</p>
-    <p><input type="password" id="obKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-or-…" aria-label="OpenRouter key"></p>
+    <p><input type="text" class="secret" id="obKey" name="openrouter-obKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore placeholder="sk-or-…" aria-label="OpenRouter key"></p>
     <p class="note"><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Create a separate key</a> with a spending limit for this app, and turn off auto top-up. Checking recordings needs a balance of at least $0.50. You can also skip this and add a key later in Settings.</p>
     <p class="status" id="obStatus" role="status"></p>`, async () => {
     const value = dialog.querySelector('#obKey').value.trim();

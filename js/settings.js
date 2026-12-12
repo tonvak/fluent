@@ -108,14 +108,16 @@ function balanceText({ balance, limit_remaining: cap }) {
   return parts.join(' ');
 }
 
+const savedKeyText = () => `Saved in this browser: key ending in ${getKey().slice(-4)}.`;
+
 async function showKeyInfo() {
   if (!hasKey()) {
     keyStatus('No key yet');
     return;
   }
   try {
-    keyStatus(balanceText(await keyInfo()));
-  } catch (e) { keyStatus(e.message, 'bad'); }
+    keyStatus(`${savedKeyText()} ${balanceText(await keyInfo())}`);
+  } catch (e) { keyStatus(`${savedKeyText()} ${e.message}`, 'bad'); }
 }
 
 async function runKeyTest() {
@@ -123,7 +125,7 @@ async function runKeyTest() {
   $('testKey').disabled = true;
   keyStatus('Testing…');
   try {
-    keyStatus(`Key works and is saved in this browser. ${balanceText(await testKey(settings.dealModel))}`, 'ok');
+    keyStatus(`Key works. ${savedKeyText()} ${balanceText(await testKey(settings.dealModel))}`, 'ok');
   } catch (e) { keyStatus(e.message, 'bad'); }
   $('testKey').disabled = false;
 }
@@ -222,8 +224,8 @@ export function initSettings(onImported) {
   $('key').oninput = () => setKey($('key').value);
   $('key').onchange = showKeyInfo;
   $('showKey').onclick = () => {
-    const show = $('key').type === 'password';
-    $('key').type = show ? 'text' : 'password';
+    const show = $('key').classList.contains('secret');
+    $('key').classList.toggle('secret', !show);
     $('showKey').textContent = show ? 'Hide' : 'Show';
     $('showKey').setAttribute('aria-pressed', show);
   };

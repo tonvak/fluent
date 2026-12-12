@@ -100,7 +100,7 @@
 
     <section id="tab-settings" hidden>
       <h3>OpenRouter key</h3>
-      <div class="inline"><input type="password" id="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-or-…" aria-label="OpenRouter key"><button class="btn ghost" id="showKey" aria-pressed="false">Show</button></div>
+      <div class="inline"><input type="text" class="secret" id="key" name="openrouter-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore placeholder="sk-or-…" aria-label="OpenRouter key"><button class="btn ghost" id="showKey" aria-pressed="false">Show</button></div>
       <div class="row start"><button class="btn" id="testKey">Test key</button><span class="status" id="keyStatus" role="status"></span></div>
       <p class="note"><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Create a key at openrouter.ai</a>. Create a separate key with a spending limit for this app, and turn off auto top-up. OpenRouter only accepts recordings when your balance is at least $0.50.</p>
 
