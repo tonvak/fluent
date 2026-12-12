@@ -28,16 +28,24 @@ Lifeline phrase they wanted to try: ${lifeline || 'none'}
 
 Return ONLY one JSON object with these fields:
 - "transcript": ${typed ? 'always an empty string, because the text is already known.' : 'a faithful transcript of what was actually said, in Hebrew script without nikud. Keep their mistakes exactly as they said them; do not repair anything. Keep English words they fell back on in English letters. If there is no speech, use an empty string and no fixes.'}
-- "fixes": up to 4 fixes, most useful first, and only ones a native speaker would clearly make. Zero fixes is a perfectly good answer.
+- "answers": help with words they were missing, up to 3. Go through the transcript looking for every place where they ask how to say something, doubt a word, describe a word they can't find, or fall back to English, and answer each one. Empty list only if there is no such place. Each is {"asked","he","en","example","note"}:
+  "asked": what they were looking for, at most 8 English words.
+  "he": the word or phrase an Israeli would really use there, 1-4 words, in dictionary form.
+  "en": its meaning in English, 1-5 words.
+  "example": one short natural Hebrew sentence using it, retelling something from their own story.
+  "note": at most 20 English words answering their question directly. If the form they asked about doesn't exist or nobody says it, say so and explain what people say instead. Never invent a word.
+  For example, for someone who says "איך אומרים גחמה כשם פועל": {"asked":"a verb from גחמה","he":"להתחשק","en":"to suddenly feel like","example":"פתאום התחשק לי שוקולד.","note":"גחמה has no common verb. People say התחשק לי for a sudden craving."}
+- "fixes": real mistakes, up to 4, most useful first. Check the transcript sentence by sentence for gender, conjugation, prepositions, wrong words and word-for-word translations from English. If there are none, use an empty list.
+- "upgrades": the 2-3 places where a fluent speaker would put it noticeably better, even though the original is not wrong: a vague or repeated word that has a precise one, a clumsy phrase that has a common idiom. Give them whenever there are at least two full sentences. Each is {"said","better","en","why"}, with "said" and "better" as in the rules for fixes and "why" at most 10 English words on what it adds. Everyday spoken Hebrew only, nothing literary. Not something already in "fixes" or "answers".
 - "phrase": {"he","en"}: one everyday connector or opener of 2-5 words that works in any story and buys time to think, such as "מה שקרה זה ש" or "בקיצור, מה שאני אומר". Choose one that fits a spot where they hesitated, repeated themselves or switched to English. Not a noun from this story, not a repeat of a fix, not something they already said.
 - "used": the helper and review words they really used in any form, written exactly as listed above.
 - "lifeline_used": true or false.
 - "fluency": 1-5, for flow and ease, not for grammar.
-- "praise": at most 10 words in English, specific to what they said.
-- "tip": one actionable English sentence, at most 15 words, about structure, storytelling or keeping momentum.
+- "praise": at most 12 words in English, quoting or naming one Hebrew word or phrase they used well.
+- "tip": one actionable English sentence, at most 20 words, that names a moment in this story and what to add or change there. No general advice about pauses, fillers or confidence.
 
 Rules for fixes:
-- Never flag a style preference, a valid alternative, slang, or normal spoken grammar. Never rewrite whole sentences.
+- A fix is only for something a native speaker would call wrong. Style, valid alternatives and normal spoken grammar belong in "upgrades" or nowhere. Never rewrite whole sentences.
 - ${typed ? 'Ignore punctuation and typing slips.' : 'If a part of the audio is unclear, skip it rather than guess. Do not turn a possible mishearing into a fix.'}
 - The speaker can be of any gender. Never correct the gender they use for themselves.
 - Each fix is {"said","better","en","why","type","word","confidence"}:

@@ -10,7 +10,7 @@ globalThis.localStorage = {
 };
 
 const { extractJson, setKey } = await import('../js/api.js');
-const { filterFixes, applyVerdicts } = await import('../js/check.js');
+const { filterFixes, applyVerdicts, cleanAnswers, cleanUpgrades } = await import('../js/check.js');
 const { recall, review, dueWords, pickWord, streak, level, dayKey, totals } = await import('../js/srs.js');
 const { mergeData, parseBackup, exportData } = await import('../js/store.js');
 const { parseList, listText } = await import('../js/deck.js');
@@ -185,4 +185,12 @@ test('my list is backed up and merged by word', () => {
 test('the deal prompt asks only for what is missing', () => {
   assert.ok(!dealPrompt({ he: 'גחמה', en: 'whim', ex: 'x' }).includes('"ex"'));
   assert.match(dealPrompt({ he: 'גחמה', en: '', ex: '' }), /"spark":"","en":"","ex":""\}$/);
+});
+
+test('answers and upgrades drop anything empty, invented or already fixed', () => {
+  const transcript = 'ראיתי את השכנה. היא עמד שם.';
+  assert.deepEqual(cleanAnswers([null, 'x', { asked: 'a' }, { he: 'לְהִתְחַשֵּׁק', en: 'to feel like' }]).map(a => a.he), ['להתחשק']);
+  assert.deepEqual(cleanAnswers(undefined), []);
+  const upgrade = said => ({ said, better: 'נתקלתי בשכנה', en: 'ran into' });
+  assert.deepEqual(cleanUpgrades([upgrade('ראיתי את השכנה'), upgrade('היא עמד'), upgrade('לא נאמר'), null], transcript, [{ said: 'היא עמד' }]).map(u => u.said), ['ראיתי את השכנה']);
 });

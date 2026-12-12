@@ -23,6 +23,12 @@ const CHECK = {
     { said: 'לא נאמר בכלל', better: 'משהו אחר', en: 'invented', why: 'never said', type: 'other', word: 'משהו', confidence: 0.9 },
     { said: 'ליד הקופה', better: 'על יד הקופה', en: 'by the register', why: 'unsure', type: 'other', word: 'קופה', confidence: 0.4 },
   ],
+  answers: [{ asked: 'a verb from גחמה', he: 'להתחשק', en: 'to suddenly feel like', example: 'פתאום התחשק לי שוקולד.', note: 'גחמה has no common verb. People say התחשק לי <i>.' }, { asked: 'empty' }, null],
+  upgrades: [
+    { said: 'ראיתי את השכנה', better: 'נתקלתי בשכנה', en: 'ran into the neighbor', why: 'shows it was by chance' },
+    { said: 'לא נאמר', better: 'משהו', en: 'invented', why: 'never said' },
+    { said: 'היא עמד', better: 'היא חיכתה', en: 'she waited', why: 'repeats a fix' },
+  ],
   phrase: { he: 'מה שקרה זה ש', en: 'what happened is that' },
   used: ['סופר'], lifeline_used: true, fluency: 4, praise: 'Lovely <b>pace</b> in the supermarket scene',
   tip: 'Open with the moment it went wrong, then rewind.',

@@ -4,6 +4,7 @@ import { strip, normalize } from './text.js';
 
 const MIN_CONFIDENCE = 0.7;
 const MAX_FIXES = 4;
+const MAX_EXTRAS = 3;
 
 export function rejectReason(fix, transcript) {
   if (!fix || !normalize(fix.said) || !normalize(fix.better)) return 'missing text';
@@ -43,9 +44,24 @@ export function applyVerdicts(fixes, results) {
   return { kept, dropped };
 }
 
+const records = list => (Array.isArray(list) ? list : []).filter(item => item && typeof item === 'object');
+
+export const cleanAnswers = answers => records(answers)
+  .map(a => ({ asked: strip(a.asked), he: strip(a.he), en: strip(a.en), example: strip(a.example), note: strip(a.note) }))
+  .filter(a => a.he && (a.en || a.note))
+  .slice(0, MAX_EXTRAS);
+
+export function cleanUpgrades(upgrades, transcript, fixes) {
+  const fixed = fixes.map(f => normalize(f.said));
+  return records(upgrades)
+    .map(u => ({ said: strip(u.said), better: strip(u.better), en: strip(u.en), why: strip(u.why) }))
+    .filter(u => !rejectReason({ ...u, confidence: 1 }, transcript) && !fixed.includes(normalize(u.said)))
+    .slice(0, MAX_EXTRAS);
+}
+
 // OpenRouter reserves credit for max_tokens up front, so a needlessly high cap
 // turns into a 402 on a nearly empty account. Scale it with the length of the round.
-const checkTokens = secs => Math.round(4500 + secs * 20);
+const checkTokens = secs => Math.round(5500 + secs * 20);
 
 export async function checkRound({ card, secs, lifeline, audio, typed, settings, debug }) {
   const raw = await chatJson({
@@ -81,13 +97,15 @@ export async function checkRound({ card, secs, lifeline, audio, typed, settings,
       verified = 'failed';
     }
   }
-  Object.assign(debug, { verified, fixesShown: fixes });
+  Object.assign(debug, { verified, fixesShown: fixes, answersRaw: raw.answers, upgradesRaw: raw.upgrades });
 
   const offered = [...card.helpers, ...card.review].map(w => w.he);
   const used = (Array.isArray(raw.used) ? raw.used : []).map(strip);
   return {
     transcript,
+    answers: cleanAnswers(raw.answers),
     fixes,
+    upgrades: cleanUpgrades(raw.upgrades, transcript, fixes),
     verified,
     phrase: strip(raw.phrase?.he) ? { he: strip(raw.phrase.he), en: strip(raw.phrase.en) } : null,
     used: offered.filter(he => used.includes(he)),

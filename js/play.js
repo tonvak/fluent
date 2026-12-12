@@ -332,6 +332,10 @@ async function finish(done, result) {
   renderCard(result.used);
 }
 
+const answerItem = a => `<div class="fix"><div class="body"><div class="why">${esc(a.asked)}</div>${hebrew(a.he, 'b')}<div class="why">${esc(a.en)}</div>${a.example ? `<p class="he example-line" lang="he" dir="rtl">${esc(a.example)}</p>` : ''}<div class="why">${esc(a.note)}</div></div>${speaker(a.example || a.he)}${saveButton('word', a)}</div>`;
+const upgradeItem = u => `<div class="fix"><div class="body"><div class="pair he" lang="he"><span>${esc(u.said)}</span> ← <ins data-say="${esc(u.better)}">${esc(u.better)}</ins></div><div class="why">${esc([u.en, u.why].filter(Boolean).join(' · '))}</div></div>${speaker(u.better)}${saveButton('word', { he: u.better, en: u.en })}</div>`;
+const section = (title, items, render) => items.length ? `<h3>${title}</h3><div class="list">${items.map(render).join('')}</div>` : '';
+
 const VERIFY_NOTE = { failed: '<p class="note">The double-check didn’t run this time, so treat these with care.</p>' };
 
 function renderResult(done, r) {
@@ -343,9 +347,11 @@ function renderResult(done, r) {
     <h3>${done.typed ? 'What you wrote' : 'What you said'}</h3>${transcriptBlock(r.transcript)}
     ${r.praise ? `<p class="praise">${esc(r.praise)}</p>` : ''}
     ${r.tip ? `<div class="tip"><b>Next time</b>${esc(r.tip)}</div>` : ''}
-    ${r.fixes.length ? `<h3>Small fixes · tap + to remember</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
+    ${section('The word you were looking for', r.answers, answerItem)}
+    ${r.fixes.length ? `<h3>Mistakes · tap + to remember</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
       <div class="fix"><div class="body">${fixPair(f)}<div class="why">${esc(f.why)}</div></div>${flagButton(i)}${speaker(f.better)}${saveButton('word', { he: f.word, en: f.en })}</div>`).join('')}</div>`
-      : '<h3>No fixes. Clean!</h3>'}
+      : '<h3>No clear mistakes</h3>'}
+    ${section('Say it better', r.upgrades, upgradeItem)}
     ${r.phrase ? `<h3>Lifeline · a phrase that keeps you talking</h3><div class="phrase"><div class="body">${hebrew(r.phrase.he, 'b')}<div class="why">${esc(r.phrase.en)}</div></div>${speaker(r.phrase.he)}${saveButton('phrase', r.phrase)}</div>` : ''}
     <div class="row actions"><button class="btn" data-act="again">Same word again</button><button class="btn ghost" data-act="next">Next word</button></div>`);
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
