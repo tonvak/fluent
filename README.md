@@ -2,7 +2,7 @@
 
 **Get a Hebrew word. Talk about it until the timer runs out. See what to fix.**
 
-Shotef is for people who understand everyday Hebrew but freeze when they have to speak it. It runs in the browser, works on phones, and uses your own [OpenRouter](https://openrouter.ai) key.
+Shotef is for people who understand everyday Hebrew but freeze when they have to speak it. It runs in the browser, works on phones, and uses your own [OpenRouter](https://openrouter.ai) key. The app and the explanations are in English or Russian.
 
 ### [▶ Open the app](https://tonvak.github.io/fluent/)
 
@@ -24,6 +24,14 @@ Shotef is for people who understand everyday Hebrew but freeze when they have to
    - a **lifeline**, a phrase that buys you time to think
 
 Words you save with **+** come back just before you'd forget them. Practiced words don't repeat until you've been through the rest of the deck.
+
+## Report for a teacher
+
+**Words → Today's report** lists the rounds you played today. Tick the words you want and press **Copy report** to get their times, mistakes and corrections as plain text. The list is cleared when a new day starts, and it never includes the full text of what you said.
+
+## English or Russian
+
+The app follows your browser's language and uses English if that is neither English nor Russian. The **EN / RU** button at the top switches it. Meanings of the built-in words and the AI's explanations switch too.
 
 ## Getting started
 
@@ -53,7 +61,7 @@ The built-in deck and this list were written by AI and haven't been reviewed by 
 
 - The AI is only used when you tap something: Analyze, a speaker, Get helper words, or a test in Settings.
 - Your key, words and progress stay in your browser. Backups never include the key.
-- Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. The app doesn't store them, or the text of what you said.
+- Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. The app doesn't store them, or the text of what you said. Corrections from today's rounds are kept for the report until the day ends.
 - There are no analytics. The only outside services are OpenRouter and Google Fonts.
 - Don't say anything private. Model providers have their own data policies.
 
@@ -85,6 +93,8 @@ Plain HTML, CSS and JavaScript modules, with no framework, dependencies or backe
 | `js/api.js` | Every OpenRouter call. To use another address, change `BASE_URL` here and `connect-src` in `index.html` |
 | `js/audio.js` | Recording, and conversion to 16 kHz mono WAV |
 | `js/prompts.js`, `js/check.js` | Prompts, filtering of corrections and the second check |
+| `js/report.js` | Today's report |
+| `js/i18n.js`, `js/ru.js` | Language switch and Russian texts, keyed by the English ones |
 | `js/tts.js` | Reading words aloud, with a local cache |
 | `js/deck.js`, `js/mylist.js` | Word lists and the list editor |
 | `js/store.js`, `js/srs.js` | Saved data, backups, word picking and the forgetting curve |

@@ -1,5 +1,6 @@
 import { db, settings } from './store.js';
 import { strip } from './text.js';
+import { lang, t } from './i18n.js';
 
 const MAX_WORD = 40;
 const BULLET = /^\s*(?:\d+[.)]|[-–—*•])\s+/;
@@ -7,14 +8,23 @@ const COLUMN = /\t|\s*\|\s*|\s+[-–—]+\s+|\s*=\s*|\s*:\s+/;
 const isHebrew = text => /[א-ת]/.test(text);
 
 let builtIn;
+const meanings = new Map();
 
 export async function loadBuiltIn() {
   if (!builtIn) {
     const res = await fetch('data/words.json');
-    if (!res.ok) throw new Error('Couldn’t load the word deck.');
-    builtIn = await res.json();
+    if (!res.ok) throw new Error(t('Couldn’t load the word deck.'));
+    const deck = await res.json();
+    for (const { he, en, ru } of deck) meanings.set(he, { en, ru });
+    builtIn = deck.map(w => ({ ...w, en: w[lang] || w.en }));
   }
   return builtIn;
+}
+
+// A word saved in the other language still shows the deck's own meaning in this one.
+export function meaningOf({ he, en }) {
+  const known = meanings.get(he);
+  return known && Object.values(known).includes(en) ? known[lang] || en : en;
 }
 
 export async function activeDeck() {

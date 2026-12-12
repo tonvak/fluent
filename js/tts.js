@@ -1,6 +1,7 @@
 import { speech, hasKey } from './api.js';
 import { settings } from './store.js';
 import { strip } from './text.js';
+import { t } from './i18n.js';
 import * as idb from './idb.js';
 
 const MAX_CLIPS = 400;
@@ -52,7 +53,7 @@ window.speechSynthesis?.getVoices();
 
 function sayOnDevice(text, cause) {
   const voice = hebrewVoice();
-  if (!voice) throw Object.assign(new Error([cause?.message, 'No Hebrew voice available on this device.'].filter(Boolean).join(' ')), { friendly: true });
+  if (!voice) throw Object.assign(new Error([cause?.message, t('No Hebrew voice available on this device.')].filter(Boolean).join(' ')), { friendly: true });
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;

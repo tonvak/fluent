@@ -5,7 +5,14 @@ function open() {
   return opening ??= new Promise((resolve, reject) => {
     const req = indexedDB.open('shotef', 1);
     req.onupgradeneeded = () => STORES.forEach(name => req.result.createObjectStore(name));
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // Let go when another tab deletes or upgrades the database, or that tab would wait forever.
+      req.result.onversionchange = () => {
+        req.result.close();
+        opening = null;
+      };
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
 }

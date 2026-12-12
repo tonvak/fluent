@@ -1,39 +1,38 @@
 import { db, settings, setSetting, setMine, findWord } from './store.js';
 import { recall, totals } from './srs.js';
 import { loadBuiltIn, parseList, listText } from './deck.js';
+import { t } from './i18n.js';
 import { $, esc, hebrew, speaker, removeButton, openDialog, toast } from './ui.js';
-
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function statusOf({ he }, counts) {
   const rounds = counts.get(he);
   const saved = findWord(he);
   return [
-    rounds ? `practiced ${rounds}×` : 'new',
-    saved && `saved, ${Math.round(recall(saved) * 100)}% fresh`,
+    rounds ? t('practiced {n}×', { n: rounds }) : t('new'),
+    saved && t('saved, {n}% fresh', { n: Math.round(recall(saved) * 100) }),
   ].filter(Boolean).join(' · ');
 }
 
-const progress = (words, counts) => `${words.filter(w => counts.has(w.he)).length} of ${words.length} practiced`;
+const progress = (words, counts) => t('{done} of {all} practiced', { done: words.filter(w => counts.has(w.he)).length, all: words.length });
 
 export async function renderMyList() {
   const counts = totals(db.profile).practiced;
   const { mine } = db;
   const source = mine.length ? settings.deckSource : 'builtin';
   for (const b of $('sources').children) b.setAttribute('aria-pressed', b.dataset.source === source);
-  $('editList').textContent = mine.length ? 'Edit my list' : 'Paste my words';
+  $('editList').textContent = t(mine.length ? 'Edit my list' : 'Paste my words');
   $('mineFold').hidden = !mine.length;
   $('mineCount').textContent = progress(mine, counts);
   $('mineList').innerHTML = mine.map(w => `<div class="item"><div class="body">${hebrew(w.he, 'b')}<div class="why">${w.en ? `${esc(w.en)} · ` : ''}${statusOf(w, counts)}</div></div>${speaker(w.he)}${removeButton('mine', w.id)}</div>`).join('');
   const builtIn = await loadBuiltIn().catch(() => null);
-  $('sourceNote').textContent = builtIn ? `Built-in: ${progress(builtIn, counts)}.` : '';
+  $('sourceNote').textContent = builtIn ? t('Built-in: {progress}.', { progress: progress(builtIn, counts) }) : '';
 }
 
 function editList() {
   const dialog = openDialog(`
     <h2>My words</h2>
     <p>One word or phrase per line. Add a meaning after a dash if you want, like this:</p>
-    <p class="he center" lang="he" dir="rtl">פדיחה - embarrassing moment</p>
+    <p class="he center" lang="he" dir="rtl">פדיחה - ${t('embarrassing moment')}</p>
     <p>For anything missing, tap “Get the meaning and helper words” when the word comes up.</p>
     <textarea class="he wordlist" lang="he" dir="rtl" spellcheck="false" autocapitalize="off" aria-label="My words"></textarea>
     <p class="note" id="listStatus" role="status"></p>
@@ -43,8 +42,8 @@ function editList() {
   const showCount = () => {
     const { words, skipped } = parseList(field.value);
     const names = skipped.slice(0, 3).map(s => `“${s.slice(0, 30)}”`).join(', ');
-    dialog.querySelector('#listStatus').textContent = plural(words.length, 'word')
-      + (skipped.length ? `. Leaving out ${skipped.length} with no Hebrew or too long: ${names}${skipped.length > 3 ? '…' : ''}` : '');
+    dialog.querySelector('#listStatus').textContent = t('Words: {n}', { n: words.length })
+      + (skipped.length ? `. ${t('Left out {n} with no Hebrew or too long: {names}', { n: skipped.length, names: names + (skipped.length > 3 ? '…' : '') })}` : '');
   };
   field.value = listText(db.mine);
   field.oninput = showCount;
@@ -61,7 +60,7 @@ function editList() {
     }
     if (isFirstList && settings.deckSource === 'builtin') setSetting('deckSource', 'mine');
     dialog.close();
-    toast(isFirstList ? `Saved ${plural(words.length, 'word')}. Dealing from your list now.` : `Saved ${plural(words.length, 'word')}`);
+    toast(t('Saved. Words: {n}', { n: words.length }) + (isFirstList ? `. ${t('Dealing from your list now.')}` : ''));
     renderMyList();
   };
 }

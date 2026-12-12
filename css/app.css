@@ -11,6 +11,7 @@
   --red: light-dark(#c8492f, #e0684f);
   --grn: light-dark(#3d7c5a, #6cba8a);
   --ui: "DM Sans", Rubik, system-ui, sans-serif;
+  --ui-ru: Rubik, system-ui, sans-serif;
   --big: "Secular One", Rubik, "Arial Hebrew", system-ui, sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -32,6 +33,12 @@ button, summary, label.check, [data-say] { cursor: pointer; touch-action: manipu
 .brand .he { font-family: var(--big); }
 .qm { position: relative; width: 48px; height: 48px; border: 0; background: none; color: var(--mute); display: grid; place-items: center; font: 600 13px var(--ui); }
 .qm::before { content: ""; position: absolute; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; }
+:root:lang(ru) { --ui: var(--ui-ru); }
+.lang { min-width: 44px; min-height: 48px; padding: 0 6px; border: 0; background: none; color: var(--mute); font: 600 14px var(--ui); letter-spacing: .04em; }
+dialog .lang { min-width: 64px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); }
+.pick { gap: 12px; cursor: pointer; }
+.pick input { width: 22px; height: 22px; flex: none; accent-color: var(--grn); }
+.link.today { display: block; margin: 8px auto 0; }
 .meta { display: flex; align-items: center; gap: 20px; }
 .stat { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--mute); }
 .stat b { font: 500 17px/1.1 var(--ui); color: var(--ink); font-variant-numeric: tabular-nums; }

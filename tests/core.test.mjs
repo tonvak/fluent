@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 const memory = new Map();
 globalThis.localStorage = {
@@ -9,6 +9,9 @@ globalThis.localStorage = {
   removeItem: k => memory.delete(k),
 };
 
+localStorage.setItem('shotef.lang', 'en');
+globalThis.window = {};
+globalThis.Audio = class {};
 const { extractJson, setKey } = await import('../js/api.js');
 const { restoreSlips, filterFixes, applyVerdicts, cleanAnswers, cleanUpgrades } = await import('../js/check.js');
 const { recall, review, dueWords, pickWord, streak, level, dayKey, totals } = await import('../js/srs.js');
@@ -16,6 +19,9 @@ const { mergeData, parseBackup, exportData } = await import('../js/store.js');
 const { parseList, listText } = await import('../js/deck.js');
 const { dealPrompt } = await import('../js/prompts.js');
 const { strip } = await import('../js/text.js');
+const { t, detectLang } = await import('../js/i18n.js');
+const { RU } = await import('../js/ru.js');
+const { reportText } = await import('../js/report.js');
 const DAY = 864e5;
 
 test('strip removes nikud', () => assert.equal(strip('שָׁלוֹם'), 'שלום'));
@@ -129,7 +135,7 @@ test('every deck word is unique and has a gloss and an example', async () => {
   const deck = JSON.parse(await readFile(new URL('../data/words.json', import.meta.url), 'utf8'));
   assert.equal(new Set(deck.map(w => w.he)).size, deck.length);
   for (const w of deck) {
-    assert.ok(w.he && w.en && w.ex, w.he);
+    assert.ok(w.he && w.en && w.ru && w.ex, w.he);
     assert.equal(strip(w.he + w.ex), w.he + w.ex);
   }
 });
@@ -205,4 +211,44 @@ test('answers and upgrades drop anything empty, invented or already fixed', () =
   assert.deepEqual(cleanAnswers(undefined), []);
   const upgrade = said => ({ said, better: 'נתקלתי בשכנה', en: 'ran into' });
   assert.deepEqual(cleanUpgrades([upgrade('ראיתי את השכנה'), upgrade('היא עמד'), upgrade('לא נאמר'), null], transcript, [{ said: 'היא עמד' }]).map(u => u.said), ['ראיתי את השכנה']);
+});
+
+test('the language follows the browser, and English is the fallback', () => {
+  assert.equal(detectLang(['ru-RU', 'en']), 'ru');
+  assert.equal(detectLang(['he-IL', 'ru', 'en']), 'ru');
+  assert.equal(detectLang(['en-US', 'ru']), 'en');
+  assert.equal(detectLang(['he-IL']), 'en');
+  assert.equal(detectLang(['']), 'en');
+  assert.equal(t('used {n}×', { n: 3 }), 'used 3×');
+});
+
+test('every text has a Russian version with the same placeholders', async () => {
+  const texts = new Set();
+  const folder = new URL('../js/', import.meta.url);
+  for (const file of (await readdir(folder)).filter(f => f.endsWith('.js') && !['ru.js', 'debug.js'].includes(f))) {
+    const code = await readFile(new URL(file, folder), 'utf8');
+    for (const [, a, b] of code.matchAll(/\b(?:t|section|block|emptyNote)\((?:[^'`()]*\? )?'([^']+)'(?: : '([^']+)')?/g)) [a, b].filter(Boolean).forEach(x => texts.add(x));
+  }
+  const page = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).replace(/^[\s\S]*<body>|<noscript>[\s\S]*$/g, '').replace(/<(\w+)[^>]*class="[^"]*\bhe\b[^"]*"[^>]*>[^<]*<\/\1>/g, '');
+  for (const [, text] of page.matchAll(/>([^<]+)</g)) if (/[a-z]{2}/i.test(text)) texts.add(text.trim());
+  for (const [, text] of page.matchAll(/(?:aria-label|title)="([^"]+)"/g)) texts.add(text);
+  const fine = new Set(['Debug: last round', 'Copy debug info']);
+  assert.ok(texts.size > 150, `only found ${texts.size}`);
+  assert.deepEqual([...texts].filter(x => !RU[x] && !fine.has(x)), []);
+  const slots = x => (x.match(/\{\w+\}/g) || []).sort().join();
+  assert.deepEqual(Object.entries(RU).filter(([en, ru]) => slots(en) !== slots(ru)).map(([en]) => en), []);
+});
+
+test('the report lists mistakes but not what was said', () => {
+  const result = { fluency: 4, fixes: [{ said: 'היא עמד', better: 'היא עמדה', why: 'היא is feminine' }], upgrades: [], answers: [{ asked: 'to blush', he: 'להסמיק', en: 'to blush' }] };
+  const text = reportText([
+    { id: '1', he: 'פדיחה', en: 'embarrassing moment', secs: 65, typed: false, result },
+    { id: '2', he: 'פדיחה', en: '', secs: 30, typed: true },
+  ], new Date(2026, 11, 12));
+  assert.equal(text, [
+    'Hebrew speaking practice, 12 December 2026', 'Words: 1 · Rounds: 2 · Time: 1m 35s', '',
+    '1. פדיחה (embarrassing moment) · 1m 05s · fluency 4/5', '   Mistakes:', '   היא עמד ← היא עמדה (היא is feminine)',
+    '   Questions and missing words:', '   to blush — להסמיק — to blush', '',
+    '2. פדיחה · 30s · typed · not analyzed', '', 'Corrections were made by AI and may be wrong.',
+  ].join('\n'));
 });

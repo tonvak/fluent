@@ -1,11 +1,13 @@
 import { chatJson } from './api.js';
 import { Recorder, toWav, toBase64, micHelp, micSupported } from './audio.js';
 import { checkRound } from './check.js';
-import { activeDeck, loadBuiltIn } from './deck.js';
+import { activeDeck, loadBuiltIn, meaningOf } from './deck.js';
 import { dealPrompt } from './prompts.js';
 import { db, settings, setSetting, persist, markDealt, fillWord, addRound, removeItem } from './store.js';
 import { dueWords, pickWord, review, level, totals } from './srs.js';
 import { stopSpeaking } from './tts.js';
+import { t } from './i18n.js';
+import { reportRound, reportResult } from './report.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
 import { fixPair, transcriptBlock } from './views.js';
@@ -42,7 +44,7 @@ async function deal() {
   try {
     word = pickWord(await activeDeck(), db);
   } catch {
-    showError('Couldn’t load the word deck. Check your connection and try again.');
+    showError(t('Couldn’t load the word deck. Check your connection and try again.'));
     return;
   }
   card = {
@@ -77,7 +79,7 @@ async function getHelp() {
       fillWord(dealt.he, dealt).catch(e => toast(e.message));
     }
   } catch (e) {
-    if (card === dealt) showError(`No helper words this time. ${e.message}`);
+    if (card === dealt) showError(`${t('No helper words this time.')} ${e.message}`);
   }
   dealt.loading = false;
   if (card !== dealt) return;
@@ -85,7 +87,7 @@ async function getHelp() {
   renderCard();
 }
 
-const chip = (word, isReview, hit) => `<div class="chip${isReview ? ' rev' : ''}${hit ? ' hit' : ''}">${hebrew(word.he, 'b')}<small>${esc(word.en)}</small>${speaker(word.he)}${isReview ? '' : saveButton('word', word)}</div>`;
+const chip = (word, isReview, hit) => `<div class="chip${isReview ? ' rev' : ''}${hit ? ' hit' : ''}">${hebrew(word.he, 'b')}<small>${esc(meaningOf(word))}</small>${speaker(word.he)}${isReview ? '' : saveButton('word', word)}</div>`;
 
 function renderCard(used = []) {
   if (round) return;
@@ -94,6 +96,7 @@ function renderCard(used = []) {
     return;
   }
   showFace('faceWord');
+  card.en = meaningOf(card);
   if ($('word').textContent !== card.he) showMeaning(false);
   else if ($('mean').dataset.open) showMeaning(true);
   $('word').textContent = card.he;
@@ -103,10 +106,10 @@ function renderCard(used = []) {
   $('sayWord').innerHTML = speaker(card.he);
   $('example').innerHTML = card.ex ? hebrew(card.ex) + speaker(card.ex) : '';
   $('spark').classList.toggle('waiting', !!card.loading);
-  $('spark').innerHTML = card.loading ? '<span class="spin"></span>Finding helper words…'
+  $('spark').innerHTML = card.loading ? '<span class="spin"></span>' + t('Finding helper words…')
     : card.spark ? hebrew(card.spark) + speaker(card.spark)
     : card.helpers.length ? ''
-    : `<button class="link" data-act="help">${card.en ? 'Get helper words' : 'Get the meaning and helper words'}</button>`;
+    : `<button class="link" data-act="help">${t(card.en ? 'Get helper words' : 'Get the meaning and helper words')}</button>`;
   $('chips').innerHTML = card.helpers.map(w => chip(w, false, used.includes(w.he))).join('')
     + card.review.map(w => chip(w, true, used.includes(w.he))).join('');
   $('setup').hidden = false;
@@ -114,7 +117,7 @@ function renderCard(used = []) {
 
 function showMeaning(open) {
   $('mean').dataset.open = open ? '1' : '';
-  $('mean').textContent = open ? card.en || 'No meaning yet' : 'Show meaning';
+  $('mean').textContent = open ? card.en || t('No meaning yet') : t('Show meaning');
 }
 
 function renderDurations() {
@@ -122,7 +125,7 @@ function renderDurations() {
   for (const b of $('durations').children) b.setAttribute('aria-pressed', Number(b.dataset.s) === settings.duration);
   $('hcNote').hidden = !hardcore;
   $('go').classList.toggle('hc', hardcore);
-  $('goLabel').textContent = hardcore ? 'Go hardcore' : 'Start talking';
+  $('goLabel').textContent = t(hardcore ? 'Go hardcore' : 'Start talking');
 }
 
 export function renderLifelines() {
@@ -145,7 +148,7 @@ async function startRound(typed) {
   let recorder;
   if (!typed) {
     if (!micSupported()) {
-      showError(window.isSecureContext ? 'This browser can’t record audio. Type instead.' : micHelp());
+      showError(window.isSecureContext ? t('This browser can’t record audio. Type instead.') : micHelp());
       return;
     }
     starting = true;
@@ -154,7 +157,7 @@ async function startRound(typed) {
     try {
       await recorder.start({
         onLevel: setMeter,
-        onSilence: silent => { $('micState').textContent = silent ? 'I can’t hear you. Is the mic covered?' : ''; },
+        onSilence: silent => { $('micState').textContent = silent ? t('I can’t hear you. Is the mic covered?') : ''; },
         onInterrupted: () => endRound('lost'),
       });
     } catch (e) {
@@ -211,7 +214,7 @@ function tick() {
   $('ring').style.strokeDashoffset = 0;
   $('clock').textContent = `+${clock(-left)}`;
   const untilCap = MAX_SECS - spent;
-  $('clockSub').textContent = untilCap <= CAP_WARNING_SECS ? `stops in ${Math.ceil(untilCap)}` : 'finish your thought';
+  $('clockSub').textContent = untilCap <= CAP_WARNING_SECS ? t('stops in {n}', { n: Math.ceil(untilCap) }) : t('finish your thought');
   $('doneBtn').hidden = false;
   $('stopBtn').hidden = true;
 }
@@ -235,17 +238,17 @@ async function endRound(reason) {
     take.typed = strip($('typed').value);
     if (!take.typed) {
       discard();
-      showError('Nothing was typed, so there’s nothing to check.');
+      showError(t('Nothing was typed, so there’s nothing to check.'));
       return;
     }
   } else {
-    showResult('<p class="center"><span class="spin"></span>Saving your recording…</p>');
+    showResult(`<p class="center"><span class="spin"></span>${t('Saving your recording…')}</p>`);
     const blob = await ended.recorder.stop();
     if (take !== mine) return;
     take.blob = blob;
     if (!blob.size) {
       discard();
-      showError('Nothing was recorded. Try again.');
+      showError(t('Nothing was recorded. Try again.'));
       return;
     }
   }
@@ -255,17 +258,17 @@ async function endRound(reason) {
   }
   if (!ended.recorder?.heardNothing) await countRound(mine);
   if (take !== mine) return;
-  if (ended.recorder?.heardNothing) askAboutTake('That recording sounds silent. The mic may have been muted or covered.');
-  else if (reason === 'left') askAboutTake(`You left the app, so the round stopped at ${clock(secs)}. What you said up to there is safe.`);
-  else if (reason === 'lost') askAboutTake(`The mic was interrupted at ${clock(secs)}. What you said up to there is safe.`);
-  else if (reason === 'cap') askAboutTake('That’s 10 minutes, the most one round can be. Nicely done.');
-  else askAboutTake(`Done! You ${ended.typed ? 'wrote' : 'talked'} for ${duration(secs)}.`);
+  if (ended.recorder?.heardNothing) askAboutTake(t('That recording sounds silent. The mic may have been muted or covered.'));
+  else if (reason === 'left') askAboutTake(t('You left the app, so the round stopped at {time}. What you said up to there is safe.', { time: clock(secs) }));
+  else if (reason === 'lost') askAboutTake(t('The mic was interrupted at {time}. What you said up to there is safe.', { time: clock(secs) }));
+  else if (reason === 'cap') askAboutTake(t('That’s 10 minutes, the most one round can be. Nicely done.'));
+  else askAboutTake(t(ended.typed ? 'Done! You wrote for {time}.' : 'Done! You talked for {time}.', { time: duration(secs) }));
 }
 
-const takeActions = label => `<div class="row actions"><button class="btn" data-act="check">${label}</button><button class="btn ghost" data-act="discard">Throw it away</button></div>`;
+const takeActions = label => `<div class="row actions"><button class="btn" data-act="check">${label}</button><button class="btn ghost" data-act="discard">${t('Throw it away')}</button></div>`;
 
 function askAboutTake(message) {
-  showResult(`<p class="center">${esc(message)}</p>${takeActions('Analyze')}<p class="note center">Nothing is sent until you press Analyze.</p>`);
+  showResult(`<p class="center">${esc(message)}</p>${takeActions(t('Analyze'))}<p class="note center">${t('Nothing is sent until you press Analyze.')}</p>`);
 }
 
 function discard() {
@@ -299,7 +302,7 @@ async function check() {
   const mine = take;
   mine.checking = true;
   showError();
-  showResult(`<p class="center"><span class="spin"></span>Analyzing…</p>`);
+  showResult(`<p class="center"><span class="spin"></span>${t('Analyzing…')}</p>`);
   const debug = newDebug({
     word: mine.card.he, secs: mine.secs, typed: !!mine.typed,
     models: { check: settings.checkModel, verify: settings.verify ? settings.verifyModel || settings.checkModel : 'off' },
@@ -307,18 +310,18 @@ async function check() {
   try {
     let audio;
     if (!mine.typed && !mine.edited) {
-      const wav = await toWav(mine.blob).catch(() => { throw new Error('This browser couldn’t read the recording back.'); });
+      const wav = await toWav(mine.blob).catch(() => { throw new Error(t('This browser couldn’t read the recording back.')); });
       debug.audio = { format: 'wav 16 kHz mono 16-bit', seconds: wav.seconds, bytes: wav.blob.size, recordedAs: wav.sourceType, recordedBytes: wav.sourceBytes };
       audio = { data: await toBase64(wav.blob), format: 'wav' };
     }
     const result = await checkRound({ card: mine.card, secs: mine.secs, lifeline: mine.life?.he, audio, typed: mine.typed, edited: mine.edited, settings, debug });
     if (take !== mine) return;
-    if (!result.transcript) askAboutTake('I couldn’t make out any speech in that recording.');
+    if (!result.transcript) askAboutTake(t('I couldn’t make out any speech in that recording.'));
     else await finish(mine, result);
   } catch (e) {
     debug.error = e.detail || e.message;
     if (take !== mine) return;
-    showResult(`<p class="center">${esc(e.message)}</p>${takeActions('Try again')}`);
+    showResult(`<p class="center">${esc(e.message)}</p>${takeActions(t('Try again'))}`);
   } finally {
     mine.checking = false;
   }
@@ -340,10 +343,11 @@ async function countRound(done) {
   if (done.counted) return;
   done.counted = true;
   const before = level(totals(db.profile).secs).index;
+  done.reportId = reportRound(done);
   await addRound({ word: done.card.he, secs: done.secs }).catch(e => toast(e.message));
   const now = level(totals(db.profile).secs);
   if (now.index > before) {
-    done.newLevel = now.name;
+    done.newLevel = t(now.name);
     confetti();
   }
   restartAnimation($('streakBox'), 'bump');
@@ -357,6 +361,7 @@ async function finish(done, result) {
     reviewWords(done, result);
     if (result.lifelineUsed) done.life.uses++;
   }
+  reportResult(done.reportId, result);
   await persist('words', 'phrases').catch(e => toast(e.message));
   renderResult(done, result);
   renderCard(result.used);
@@ -364,27 +369,27 @@ async function finish(done, result) {
 
 const answerItem = a => `<div class="fix"><div class="body"><div class="why">${esc(a.asked)}</div>${hebrew(a.he, 'b')}<div class="why">${esc(a.en)}</div>${a.example ? `<p class="he example-line" lang="he" dir="rtl">${esc(a.example)}</p>` : ''}<div class="why">${esc(a.note)}</div></div>${speaker(a.example || a.he)}${saveButton('word', a)}</div>`;
 const upgradeItem = u => `<div class="fix"><div class="body"><div class="pair he" lang="he"><span>${esc(u.said)}</span> ← <ins data-say="${esc(u.better)}">${esc(u.better)}</ins></div><div class="why">${esc([u.en, u.why].filter(Boolean).join(' · '))}</div></div>${speaker(u.better)}${saveButton('word', { he: u.better, en: u.en })}</div>`;
-const section = (title, items, render) => items.length ? `<h3>${title}</h3><div class="list">${items.map(render).join('')}</div>` : '';
+const section = (title, items, render) => items.length ? `<h3>${t(title)}</h3><div class="list">${items.map(render).join('')}</div>` : '';
 
-const VERIFY_NOTE = { failed: '<p class="note">The double-check didn’t run this time, so treat these with care.</p>' };
+const VERIFY_NOTE = { failed: `<p class="note">${t('The double-check didn’t run this time, so treat these with care.')}</p>` };
 
 function renderResult(done, r) {
   done.result = r;
   done.blob = null;
   showResult(`
-    <div class="scoreline"><b>${duration(done.secs)}</b><span>${done.typed ? 'written' : 'talked'}${r.lifelineUsed ? ' · lifeline used' : ''}${done.newLevel ? ` · new level: ${esc(done.newLevel)}` : ''}</span>
-      <span class="stars" role="img" aria-label="Fluency ${r.fluency} out of 5">${'★'.repeat(r.fluency)}${'☆'.repeat(5 - r.fluency)}</span></div>
-    <h3>${done.typed ? 'What you wrote' : 'What you said'}</h3>${transcriptBlock(r.transcript)}
-    <button class="link edit" data-act="edit">${done.typed ? 'Edit the text' : 'Not what you said? Fix the text'}</button>
+    <div class="scoreline"><b>${duration(done.secs)}</b><span>${t(done.typed ? 'written' : 'talked')}${r.lifelineUsed ? ` · ${t('lifeline used')}` : ''}${done.newLevel ? ` · ${esc(t('new level: {name}', { name: done.newLevel }))}` : ''}</span>
+      <span class="stars" role="img" aria-label="${t('Fluency {n} out of 5', { n: r.fluency })}">${'★'.repeat(r.fluency)}${'☆'.repeat(5 - r.fluency)}</span></div>
+    <h3>${t(done.typed ? 'What you wrote' : 'What you said')}</h3>${transcriptBlock(r.transcript)}
+    <button class="link edit" data-act="edit">${t(done.typed ? 'Edit the text' : 'Not what you said? Fix the text')}</button>
     ${r.praise ? `<p class="praise">${esc(r.praise)}</p>` : ''}
-    ${r.tip ? `<div class="tip"><b>Next time</b>${esc(r.tip)}</div>` : ''}
+    ${r.tip ? `<div class="tip"><b>${t('Next time')}</b>${esc(r.tip)}</div>` : ''}
     ${section('Your questions, answered', r.answers, answerItem)}
-    ${r.fixes.length ? `<h3>Mistakes · tap + to remember</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
+    ${r.fixes.length ? `<h3>${t('Mistakes · tap + to remember')}</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
       <div class="fix"><div class="body">${fixPair(f)}<div class="why">${esc(f.why)}</div></div>${flagButton(i)}${speaker(f.better)}${saveButton('word', { he: f.word, en: f.en })}</div>`).join('')}</div>`
-      : '<h3>No clear mistakes</h3>'}
+      : `<h3>${t('No clear mistakes')}</h3>`}
     ${section('Say it better', r.upgrades, upgradeItem)}
-    ${r.phrase ? `<h3>Lifeline · a phrase that keeps you talking</h3><div class="phrase"><div class="body">${hebrew(r.phrase.he, 'b')}<div class="why">${esc(r.phrase.en)}</div></div>${speaker(r.phrase.he)}${saveButton('phrase', r.phrase)}</div>` : ''}
-    <div class="row actions"><button class="btn" data-act="again">Same word again</button><button class="btn ghost" data-act="next">Next word</button></div>`);
+    ${r.phrase ? `<h3>${t('Lifeline · a phrase that keeps you talking')}</h3><div class="phrase"><div class="body">${hebrew(r.phrase.he, 'b')}<div class="why">${esc(r.phrase.en)}</div></div>${speaker(r.phrase.he)}${saveButton('phrase', r.phrase)}</div>` : ''}
+    <div class="row actions"><button class="btn" data-act="again">${t('Same word again')}</button><button class="btn ghost" data-act="next">${t('Next word')}</button></div><button class="link today" data-act="report">${t('Today’s report')}</button>`);
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -401,13 +406,14 @@ async function toggleFlag(button) {
       await persist('flags');
     }
     button.setAttribute('aria-pressed', !existing);
-    toast(existing ? 'Flag removed' : 'Flagged. You can find it in Settings.');
+    toast(t(existing ? 'Flag removed' : 'Flagged. You can find it in Settings.'));
   } catch (e) { toast(e.message); }
 }
 
 const ACTIONS = {
   check,
   edit: editTake,
+  report: () => document.querySelector('[data-tab=words]').click(),
   discard,
   again: () => { scrollTo({ top: 0 }); startRound(!!take?.typed); },
   next: () => { scrollTo({ top: 0 }); deal(); },
@@ -451,5 +457,5 @@ export function initPlay(progressChanged) {
   renderDurations();
   renderLifelines();
   renderCard();
-  loadBuiltIn().catch(() => {});
+  loadBuiltIn().then(() => renderCard()).catch(() => {});
 }

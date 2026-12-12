@@ -1,6 +1,7 @@
 import * as idb from './idb.js';
 import { NEW_STABILITY, dayKey } from './srs.js';
 import { strip, uid } from './text.js';
+import { t } from './i18n.js';
 
 const LISTS = ['words', 'phrases', 'flags', 'mine'];
 const emptyProfile = () => ({ devices: {}, recent: [] });
@@ -67,7 +68,7 @@ export async function persist(...names) {
     try {
       await idb.put('data', name, db[name]);
     } catch {
-      if (!writeLocal(`shotef.data.${name}`, db[name])) throw new Error('This browser is out of storage. Export your data in Settings.');
+      if (!writeLocal(`shotef.data.${name}`, db[name])) throw new Error(t('This browser is out of storage. Export your data in Settings.'));
     }
   }
 }
@@ -147,7 +148,7 @@ const CLEAN = {
 export function parseBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch { /* handled below */ }
-  if (data?.app !== 'shotef') throw new Error('That isn’t a Shotef backup file.');
+  if (data?.app !== 'shotef') throw new Error(t('That isn’t a Shotef backup file.'));
   const clean = {};
   for (const list of LISTS) {
     clean[list] = (Array.isArray(data[list]) ? data[list] : [])

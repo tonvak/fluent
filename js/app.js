@@ -4,21 +4,23 @@ import { initPlay, renderLifelines } from './play.js';
 import { initViews, renderWords } from './views.js';
 import { initMyList, renderMyList } from './mylist.js';
 import { initSettings, openSettings, refreshCatalog } from './settings.js';
+import { initReport, renderReport } from './report.js';
+import { t, lang, translatePage } from './i18n.js';
 import { initDebug } from './debug.js';
 import { maybeOnboard, showAbout } from './onboarding.js';
 import { $, duration, initSharedButtons } from './ui.js';
 
 const VERSION = '0.1.0';
-const ON_OPEN = { words: () => { renderWords(); renderMyList(); }, settings: openSettings };
+const ON_OPEN = { words: () => { renderReport(); renderWords(); renderMyList(); }, settings: openSettings };
 
 function renderProgress() {
   const { secs, days } = totals(db.profile);
   const now = level(secs);
   $('streak').textContent = streak(days);
   $('talk').textContent = duration(secs);
-  $('levelName').textContent = now.name;
+  $('levelName').textContent = t(now.name);
   $('levelBar').style.width = `${now.progress * 100}%`;
-  $('levelBar').parentElement.title = now.next ? `${duration(now.secsLeft)} more to reach ${now.next}` : '';
+  $('levelBar').parentElement.title = now.next ? t('{time} more to reach {name}', { time: duration(now.secsLeft), name: t(now.next) }) : '';
 }
 
 function openTab(name) {
@@ -37,10 +39,13 @@ function renderAll() {
   renderLifelines();
 }
 
+document.documentElement.lang = lang;
+translatePage(document.body);
 await load();
 initSharedButtons(renderLifelines);
 initViews(() => { renderLifelines(); renderMyList(); });
 initMyList();
+initReport();
 initPlay(renderProgress);
 initSettings(renderAll);
 initDebug(VERSION);

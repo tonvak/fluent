@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 // The only file that talks to OpenRouter. Point BASE_URL at a Worker later and nothing else changes.
 // The localStorage override exists for the mock server (see scripts/dev-server.mjs).
 const BASE_URL = 'https://openrouter.ai/api/v1';
@@ -31,7 +33,7 @@ const MESSAGES = {
 
 export class ApiError extends Error {
   constructor(kind, detail = '') {
-    super(MESSAGES[kind] || MESSAGES.server);
+    super(t(MESSAGES[kind] || MESSAGES.server));
     this.kind = kind;
     this.friendly = true;
     this.detail = detail;

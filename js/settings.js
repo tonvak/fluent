@@ -4,7 +4,8 @@ import { dayKey, totals } from './srs.js';
 import { sayWith, clearClips, stopSpeaking } from './tts.js';
 import { renderFlags } from './views.js';
 import { renderDebug } from './debug.js';
-import { $, esc, toast, openDialog, choose } from './ui.js';
+import { t } from './i18n.js';
+import { $, esc, duration, toast, openDialog, choose } from './ui.js';
 
 const SAMPLE = 'אתמול נתקעתי בפקק של שעה בדרך לעבודה';
 
@@ -32,7 +33,7 @@ function fillModels(select, models, isSuggested, first = '') {
   const missing = current && !models.some(m => m.id === current);
   select.innerHTML = first
     + (missing ? `<option value="${esc(current)}" selected>${esc(current)}</option>` : '')
-    + `<optgroup label="Suggested">${options(suggested, current)}</optgroup><optgroup label="All">${options(rest, current)}</optgroup>`;
+    + `<optgroup label="${t('Suggested')}">${options(suggested, current)}</optgroup><optgroup label="${t('All')}">${options(rest, current)}</optgroup>`;
   if (!current) select.value = '';
 }
 
@@ -42,10 +43,10 @@ function renderModels() {
   const { chat = [], tts = [] } = getCatalog() || {};
   fillModels(field('dealModel'), chat, isGeminiFlash);
   fillModels(field('checkModel'), chat.filter(m => m.audio), isGeminiFlash);
-  fillModels(field('verifyModel'), chat, id => isGeminiFlash(id) || isClaude(id), '<option value="">Same as listening model</option>');
+  fillModels(field('verifyModel'), chat, id => isGeminiFlash(id) || isClaude(id), `<option value="">${t('Same as listening model')}</option>`);
   fillModels(field('ttsModel'), tts, id => SPEAKS_HEBREW.test(id));
-  field('ttsModel').querySelector('optgroup').label = 'Speaks Hebrew';
-  field('ttsModel').querySelector('optgroup:last-child').label = 'Hebrew not confirmed';
+  field('ttsModel').querySelector('optgroup').label = t('Speaks Hebrew');
+  field('ttsModel').querySelector('optgroup:last-child').label = t('Hebrew not confirmed');
   $('verifyField').hidden = !settings.verify;
   renderVoices();
 }
@@ -100,19 +101,20 @@ const MIN_AUDIO_BALANCE = 0.5;
 
 function balanceText({ balance, limit_remaining: cap }) {
   if (balance == null) {
-    return `OpenRouter doesn’t show this key your balance. See it at openrouter.ai/settings/credits.${cap == null ? '' : ` This key may spend up to ${money(cap)}, if your account has that much.`}`;
+    return t('OpenRouter doesn’t show this key your balance. See it at openrouter.ai/settings/credits.')
+      + (cap == null ? '' : ` ${t('This key may spend up to {sum}, if your account has that much.', { sum: money(cap) })}`);
   }
-  const parts = [`Balance: ${money(balance)}.`];
-  if (balance < MIN_AUDIO_BALANCE) parts.push(`Checking recordings needs at least ${money(MIN_AUDIO_BALANCE)}.`);
-  if (cap != null && cap < balance) parts.push(`This key may spend ${money(cap)} of it.`);
+  const parts = [t('Balance: {sum}.', { sum: money(balance) })];
+  if (balance < MIN_AUDIO_BALANCE) parts.push(t('Checking recordings needs at least {sum}.', { sum: money(MIN_AUDIO_BALANCE) }));
+  if (cap != null && cap < balance) parts.push(t('This key may spend {sum} of it.', { sum: money(cap) }));
   return parts.join(' ');
 }
 
-const savedKeyText = () => `Saved in this browser: key ending in ${getKey().slice(-4)}.`;
+const savedKeyText = () => t('Saved in this browser: key ending in {end}.', { end: getKey().slice(-4) });
 
 async function showKeyInfo() {
   if (!hasKey()) {
-    keyStatus('No key yet');
+    keyStatus(t('No key yet'));
     return;
   }
   try {
@@ -123,9 +125,9 @@ async function showKeyInfo() {
 async function runKeyTest() {
   setKey($('key').value);
   $('testKey').disabled = true;
-  keyStatus('Testing…');
+  keyStatus(t('Testing…'));
   try {
-    keyStatus(`Key works. ${savedKeyText()} ${balanceText(await testKey(settings.dealModel))}`, 'ok');
+    keyStatus(`${t('Key works.')} ${savedKeyText()} ${balanceText(await testKey(settings.dealModel))}`, 'ok');
   } catch (e) { keyStatus(e.message, 'bad'); }
   $('testKey').disabled = false;
 }
@@ -137,7 +139,7 @@ function compareVoices() {
     .flatMap(([model, voices]) => voices.map(voice => ({ model, voice, name: findTtsModel(model)?.name || model })));
   const dialog = openDialog(`<h2>Compare voices</h2><p>The same sentence in each voice. Pick the one that sounds most Israeli to you.</p>
     <p class="he" lang="he">${SAMPLE}</p><p class="note">Each new voice is a small paid request. Voices you’ve already heard replay for free.</p>
-    <div class="list">${rows.map((r, i) => `<div class="item"><button class="round" data-hear="${i}" aria-label="Play ${esc(r.name)}, ${esc(r.voice)}">▶</button><div class="body"><div>${esc(r.voice)}</div><div class="why" data-note="${i}">${esc(r.name)}</div></div><button class="btn ghost" data-use="${i}">${r.model === settings.ttsModel && r.voice === settings.ttsVoice ? 'In use' : 'Use'}</button></div>`).join('')}</div>
+    <div class="list">${rows.map((r, i) => `<div class="item"><button class="round" data-hear="${i}" aria-label="${esc(r.name)}, ${esc(r.voice)}">▶</button><div class="body"><div>${esc(r.voice)}</div><div class="why" data-note="${i}">${esc(r.name)}</div></div><button class="btn ghost" data-use="${i}">${r.model === settings.ttsModel && r.voice === settings.ttsVoice ? t('In use') : t('Use')}</button></div>`).join('')}</div>
     <div class="row"><button class="btn" data-close>Close</button></div>`);
   dialog.onclose = stopSpeaking;
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
@@ -147,16 +149,16 @@ function compareVoices() {
       const { model, voice } = rows[use];
       chooseVoice(model, voice);
       renderModels();
-      dialog.querySelectorAll('[data-use]').forEach(b => { b.textContent = b.dataset.use === use ? 'In use' : 'Use'; });
+      dialog.querySelectorAll('[data-use]').forEach(b => { b.textContent = t(b.dataset.use === use ? 'In use' : 'Use'); });
     }
     if (hear) {
       const { model, voice, name } = rows[hear];
       const note = dialog.querySelector(`[data-note="${hear}"]`);
-      note.textContent = 'Loading…';
+      note.textContent = t('Loading…');
       try {
         await sayWith(model, voice, SAMPLE);
         note.textContent = name;
-      } catch (err) { note.textContent = err.friendly ? err.message : 'Couldn’t play this one.'; }
+      } catch (err) { note.textContent = err.friendly ? err.message : t('Couldn’t play this one.'); }
     }
   };
 }
@@ -182,23 +184,25 @@ function shareableBackup() {
   return files.find(file => navigator.canShare?.({ files: [file] }));
 }
 
+const contents = ({ words, phrases, mine, profile }) => t('saved words: {words}, lifelines: {phrases}, words in your list: {mine}, talking time: {time}', {
+  words: words.length, phrases: phrases.length, mine: mine.length, time: duration(totals(profile).secs),
+});
+
 async function importFile(file, onImported) {
   try {
     const backup = parseBackup(await file.text());
-    const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    const summary = `This backup has ${count(backup.words.length, 'saved word')}, ${count(backup.phrases.length, 'lifeline')}, ${count(backup.mine.length, 'list word')} and ${duration(totals(backup.profile).secs)} of talking. Merge keeps what’s already here. Replace deletes it first.`;
-    const mode = await choose('Import backup', summary, [['Merge', 'merge'], ['Replace', 'replace']]);
+    const summary = t('This backup has {what}. Merge keeps what’s already here. Replace deletes it first.', { what: contents(backup) });
+    const mode = await choose(t('Import backup'), summary, [[t('Merge'), 'merge'], [t('Replace'), 'replace']]);
     if (!mode) return;
     await importData(backup, mode);
     onImported();
     renderSettings();
-    toast('Backup imported');
+    toast(t('Backup imported'));
   } catch (e) { toast(e.message); }
 }
 
 async function wipe() {
-  const size = `${db.words.length} saved words, ${db.phrases.length} lifelines, ${db.mine.length} words in your list and ${duration(totals(db.profile).secs)} of talking`;
-  const sure = await choose('Delete everything?', `This removes ${size}, your settings and your key from this browser. It can’t be undone.`, [['Delete it all', 'yes']]);
+  const sure = await choose(t('Delete everything?'), t('This removes everything from this browser, including your settings and your key ({what}). It can’t be undone.', { what: contents(db) }), [[t('Delete it all'), 'yes']]);
   if (!sure) return;
   await clearClips();
   await deleteEverything();
@@ -226,7 +230,7 @@ export function initSettings(onImported) {
   $('showKey').onclick = () => {
     const show = $('key').classList.contains('secret');
     $('key').classList.toggle('secret', !show);
-    $('showKey').textContent = show ? 'Hide' : 'Show';
+    $('showKey').textContent = t(show ? 'Hide' : 'Show');
     $('showKey').setAttribute('aria-pressed', show);
   };
   $('testKey').onclick = runKeyTest;
@@ -240,7 +244,7 @@ export function initSettings(onImported) {
   $('voiceSelect').onchange = $('voiceText').onchange = e => setSetting('ttsVoice', e.target.value.trim());
   $('compareBtn').onclick = compareVoices;
   $('exportBtn').onclick = download;
-  $('shareBtn').onclick = () => navigator.share({ files: [shareableBackup()] }).catch(e => { if (e.name !== 'AbortError') toast('Sharing didn’t work. Use Export.'); });
+  $('shareBtn').onclick = () => navigator.share({ files: [shareableBackup()] }).catch(e => { if (e.name !== 'AbortError') toast(t('Sharing didn’t work. Use Export.')); });
   $('importBtn').onclick = () => $('importFile').click();
   $('importFile').onchange = e => {
     const [file] = e.target.files;

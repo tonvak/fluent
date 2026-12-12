@@ -1,5 +1,6 @@
 import { getKey, setKey, keyInfo } from './api.js';
 import { Recorder, toWav, micHelp, micSupported } from './audio.js';
+import { t, langButton } from './i18n.js';
 import { openDialog } from './ui.js';
 
 const DONE_KEY = 'shotef.onboarded';
@@ -17,7 +18,7 @@ export function showAbout() {
 }
 
 function step(number, title, body, next) {
-  const dialog = openDialog(`<div class="steps">Step ${number} of 3</div><h2>${title}</h2>${body}<div class="row"><button class="btn" id="next">Next</button></div>`, { dismissable: false });
+  const dialog = openDialog(`<div class="steps">${t('Step {n} of 3', { n: number })}</div><h2>${title}</h2>${body}<div class="row"><button class="btn" id="next">Next</button></div>`, { dismissable: false });
   dialog.querySelector('#next').onclick = next;
   return dialog;
 }
@@ -25,7 +26,7 @@ function step(number, title, body, next) {
 function ideaStep() {
   const tip = isIos() && !isInstalled()
     ? '<p class="note">Want it on your home screen? Do that first (Share → Add to Home Screen) and set it up there. The installed app keeps its own separate data.</p>' : '';
-  step(1, 'Talk your way to fluent', IDEA + tip, keyStep);
+  step(1, 'Talk your way to fluent', IDEA + tip + `<p>${langButton()}</p>`, keyStep);
 }
 
 function keyStep() {
@@ -43,14 +44,14 @@ function keyStep() {
     const button = dialog.querySelector('#next'), status = dialog.querySelector('#obStatus');
     button.disabled = true;
     status.className = 'status';
-    status.textContent = 'Testing the key…';
+    status.textContent = t('Testing the key…');
     tested = value;
     try {
       await keyInfo();
       micStep();
     } catch (e) {
       status.className = 'status bad';
-      status.textContent = `${e.message} Press Next again to continue anyway.`;
+      status.textContent = `${e.message} ${t('Press Next again to continue anyway.')}`;
       button.disabled = false;
     }
   });
@@ -68,26 +69,26 @@ function micStep() {
     navigator.storage?.persist?.().catch(() => {});
     dialog.close();
   });
-  dialog.querySelector('#next').textContent = 'Start playing';
+  dialog.querySelector('#next').textContent = t('Start playing');
   const button = dialog.querySelector('#obMic'), status = dialog.querySelector('#obStatus');
   button.onclick = async () => {
     const say = (text, kind = '') => { status.textContent = text; status.className = `status ${kind}`; };
     if (!micSupported()) {
-      say(window.isSecureContext ? 'This browser can’t record audio. You can type instead.' : micHelp(), 'bad');
+      say(window.isSecureContext ? t('This browser can’t record audio. You can type instead.') : micHelp(), 'bad');
       return;
     }
     button.disabled = true;
     const recorder = new Recorder();
     try {
       await recorder.start();
-      say('Listening… say something in Hebrew.');
+      say(t('Listening… say something in Hebrew.'));
       await new Promise(resolve => setTimeout(resolve, TEST_MS));
       await toWav(await recorder.stop());
-      if (recorder.heardNothing) say('That was silent. Check that the mic isn’t muted or covered, then try again.', 'bad');
-      else say('I can hear you. You’re ready.', 'ok');
+      if (recorder.heardNothing) say(t('That was silent. Check that the mic isn’t muted or covered, then try again.'), 'bad');
+      else say(t('I can hear you. You’re ready.'), 'ok');
     } catch (e) { say(micHelp(e), 'bad'); }
     button.disabled = false;
-    button.textContent = 'Try again';
+    button.textContent = t('Try again');
   };
 }
 

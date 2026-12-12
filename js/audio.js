@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 const RATE = 16000;
 const SILENCE_LEVEL = 0.008;
 const SILENCE_MS = 5000;
@@ -141,15 +143,15 @@ export const toBase64 = blob => new Promise((resolve, reject) => {
 });
 
 export function micHelp(error) {
-  if (!window.isSecureContext) return 'The mic only works on https pages.';
-  if (error?.name === 'NotFoundError') return 'No microphone found on this device.';
-  if (error?.name === 'NotReadableError') return 'Another app is using the mic. Close it and try again.';
-  if (error?.name !== 'NotAllowedError') return 'The mic didn’t start. Try again, or type instead.';
+  if (!window.isSecureContext) return t('The mic only works on https pages.');
+  if (error?.name === 'NotFoundError') return t('No microphone found on this device.');
+  if (error?.name === 'NotReadableError') return t('Another app is using the mic. Close it and try again.');
+  if (error?.name !== 'NotAllowedError') return t('The mic didn’t start. Try again, or type instead.');
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-    return 'The mic is blocked. In Safari, tap the page menu in the address bar → Website Settings → Microphone → Allow. If you installed the app: Settings → Apps → Safari → Microphone → Allow. Then reload.';
+    return t('The mic is blocked. In Safari, tap the page menu in the address bar → Website Settings → Microphone → Allow. If you installed the app: Settings → Apps → Safari → Microphone → Allow. Then reload.');
   }
   if (/Android/.test(navigator.userAgent)) {
-    return 'The mic is blocked. Tap the icon left of the address → Permissions → Microphone → Allow. If you installed the app: long-press its icon → App info → Permissions. Then reload.';
+    return t('The mic is blocked. Tap the icon left of the address → Permissions → Microphone → Allow. If you installed the app: long-press its icon → App info → Permissions. Then reload.');
   }
-  return 'The mic is blocked. Click the icon left of the address, allow the microphone, then reload.';
+  return t('The mic is blocked. Click the icon left of the address, allow the microphone, then reload.');
 }
