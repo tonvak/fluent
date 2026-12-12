@@ -158,7 +158,16 @@ export async function speech({ model, voice, input }) {
   return new Blob([blob], { type: format === 'wav' ? 'audio/wav' : 'audio/mpeg' });
 }
 
-export const keyInfo = async () => (await request('/key')).data;
+// The key's limit is only a spending cap. The money is in /credits, which OpenRouter may refuse to show to a normal key.
+export async function keyInfo() {
+  const [key, credits] = await Promise.all([
+    request('/key'),
+    request('/credits').catch(() => null),
+  ]);
+  const { total_credits: bought, total_usage: used } = credits?.data || {};
+  const known = Number.isFinite(bought) && Number.isFinite(used);
+  return { ...key.data, balance: known ? Math.max(0, bought - used) : null };
+}
 
 export async function testKey(model) {
   const info = await keyInfo();

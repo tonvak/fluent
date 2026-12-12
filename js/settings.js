@@ -96,7 +96,17 @@ function keyStatus(text, kind = '') {
 }
 
 const money = value => `$${Number(value).toFixed(2)}`;
-const limitText = info => info.limit_remaining == null ? 'No spending limit on this key' : `${money(info.limit_remaining)} left of this key’s ${money(info.limit)} limit`;
+const MIN_AUDIO_BALANCE = 0.5;
+
+function balanceText({ balance, limit_remaining: cap }) {
+  if (balance == null) {
+    return `OpenRouter doesn’t show this key your balance. See it at openrouter.ai/settings/credits.${cap == null ? '' : ` This key may spend up to ${money(cap)}, if your account has that much.`}`;
+  }
+  const parts = [`Balance: ${money(balance)}.`];
+  if (balance < MIN_AUDIO_BALANCE) parts.push(`Checking recordings needs at least ${money(MIN_AUDIO_BALANCE)}.`);
+  if (cap != null && cap < balance) parts.push(`This key may spend ${money(cap)} of it.`);
+  return parts.join(' ');
+}
 
 async function showKeyInfo() {
   if (!hasKey()) {
@@ -104,7 +114,7 @@ async function showKeyInfo() {
     return;
   }
   try {
-    keyStatus(limitText(await keyInfo()));
+    keyStatus(balanceText(await keyInfo()));
   } catch (e) { keyStatus(e.message, 'bad'); }
 }
 
@@ -113,7 +123,7 @@ async function runKeyTest() {
   $('testKey').disabled = true;
   keyStatus('Testing…');
   try {
-    keyStatus(`Key works. ${limitText(await testKey(settings.dealModel))}`, 'ok');
+    keyStatus(`Key works. ${balanceText(await testKey(settings.dealModel))}`, 'ok');
   } catch (e) { keyStatus(e.message, 'bad'); }
   $('testKey').disabled = false;
 }

@@ -1,6 +1,6 @@
 // Static server plus a fake OpenRouter at /mock, so the app can be tried without a key or credits.
 // In the browser console: localStorage['shotef.baseUrl'] = location.origin + '/mock'
-// The fake key picks the behaviour: bad, broke, busy, garbled, or anything else for success.
+// The fake key picks the behaviour: bad, broke, busy, garbled, rich, nobalance, or anything else for success.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -61,7 +61,11 @@ function mock(route, key, body) {
   if (route === '/models') return { data: MODELS };
   if (route === '/audio/speech/models') return { data: TTS };
   if (ERRORS[key]) throw Object.assign(new Error(ERRORS[key][1]), { status: ERRORS[key][0] });
-  if (route === '/key') return { data: { limit: 5, limit_remaining: 4.2, usage: 0.8 } };
+  if (route === '/key') return { data: { limit: 50, limit_remaining: 49.98, usage: 0.02 } };
+  if (route === '/credits') {
+    if (key === 'nobalance') throw Object.assign(new Error('Only management keys can do this'), { status: 403 });
+    return { data: { total_credits: key === 'rich' ? 80 : 0, total_usage: 0.02 } };
+  }
   if (route === '/audio/speech') {
     if (/gemini/.test(body.model) && body.response_format === 'mp3') throw Object.assign(new Error('mp3 not supported'), { status: 400 });
     return beep();
