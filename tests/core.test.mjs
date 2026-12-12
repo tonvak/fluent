@@ -22,7 +22,7 @@ const { dealPrompt } = await import('../js/prompts.js');
 const { strip } = await import('../js/text.js');
 const { t, detectLang } = await import('../js/i18n.js');
 const { RU } = await import('../js/ru.js');
-const { reportText } = await import('../js/report.js');
+const { reportText } = await import('../js/history.js');
 const { qrGrid } = await import('../js/qr.js');
 const { pack, packKey, unpack, encode, decode, isLocked, newCode, toLink, fromLink } = await import('../js/synccode.js');
 const DAY = 864e5;
@@ -242,18 +242,29 @@ test('every text has a Russian version with the same placeholders', async () => 
   assert.deepEqual(Object.entries(RU).filter(([en, ru]) => slots(en) !== slots(ru)).map(([en]) => en), []);
 });
 
-test('the report lists mistakes but not what was said', () => {
-  const result = { fluency: 4, fixes: [{ said: 'היא עמד', better: 'היא עמדה', why: 'היא is feminine' }], upgrades: [], answers: [{ asked: 'to blush', he: 'להסמיק', en: 'to blush' }] };
-  const text = reportText([
-    { id: '1', he: 'פדיחה', en: 'embarrassing moment', secs: 65, typed: false, result },
-    { id: '2', he: 'פדיחה', en: '', secs: 30, typed: true },
-  ], new Date(2026, 11, 12));
-  assert.equal(text, [
+test('the report has the mistakes, and what was said only if asked', () => {
+  const result = { fluency: 4, fixes: [{ said: 'היא עמד', better: 'היא עמדה', why: 'היא is feminine' }], upgrades: [], answers: [{ asked: 'a word for red cheeks', he: 'להסמיק', en: 'to blush' }] };
+  const at = new Date(2026, 11, 12, 10).getTime();
+  const rounds = [
+    { id: '2', at: at + 60000, he: 'פדיחה', en: '', secs: 30, typed: true, text: '' },
+    { id: '1', at, he: 'פדיחה', en: 'embarrassing moment', secs: 65, typed: false, text: 'היא עמד שם.', result },
+  ];
+  const lines = said => [
     'Hebrew speaking practice, 12 December 2026', 'Words: 1 · Rounds: 2 · Time: 1m 35s', '',
-    '1. פדיחה (embarrassing moment) · 1m 05s · fluency 4/5', '   Mistakes:', '   היא עמד ← היא עמדה (היא is feminine)',
-    '   Questions and missing words:', '   to blush — להסמיק — to blush', '',
+    '1. פדיחה (embarrassing moment) · 1m 05s · fluency 4/5', ...said, '   Mistakes:', '   היא עמד ← היא עמדה (היא is feminine)',
+    '   Questions and missing words:', '   a word for red cheeks — להסמיק — to blush', '',
     '2. פדיחה · 30s · typed · not analyzed', '', 'Corrections were made by AI and may be wrong.',
-  ].join('\n'));
+  ].join('\n');
+  assert.equal(reportText(rounds, false), lines([]));
+  assert.equal(reportText(rounds, true), lines(['   What was said:', '   היא עמד שם.']));
+  assert.match(reportText([{ ...rounds[0], at: at + 864e5 }, rounds[1]], false), /12 December 2026 – 13 December 2026[^]*1\. פדיחה \(embarrassing moment\) · 12 December 2026 · /);
+});
+
+test('history survives a backup and a merge', () => {
+  const round = { id: 'r1', at: 5, he: 'פדיחה', en: 'x', secs: 9, typed: false, text: 'שלום', result: { fluency: 3, fixes: [{ said: 'a', better: 'b', why: 'c' }], upgrades: [], answers: [] } };
+  const backup = parseBackup(JSON.stringify({ app: 'shotef', history: [round, { he: 'no id' }, 'junk'] }));
+  assert.deepEqual(backup.history, [round]);
+  assert.deepEqual(mergeData(backup, backup).history, [round]);
 });
 
 // Fingerprints of codes that the jsQR scanner read back correctly.

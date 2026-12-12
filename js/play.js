@@ -7,7 +7,7 @@ import { db, settings, setSetting, persist, markDealt, fillWord, addRound, remov
 import { dueWords, pickWord, review, level, totals } from './srs.js';
 import { stopSpeaking } from './tts.js';
 import { t } from './i18n.js';
-import { reportRound, reportResult } from './report.js';
+import { recordRound, recordResult } from './history.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
 import { fixPair, transcriptBlock } from './views.js';
@@ -343,7 +343,7 @@ async function countRound(done) {
   if (done.counted) return;
   done.counted = true;
   const before = level(totals(db.profile).secs).index;
-  done.reportId = reportRound(done);
+  done.historyId = recordRound(done);
   await addRound({ word: done.card.he, secs: done.secs }).catch(e => toast(e.message));
   const now = level(totals(db.profile).secs);
   if (now.index > before) {
@@ -361,7 +361,7 @@ async function finish(done, result) {
     reviewWords(done, result);
     if (result.lifelineUsed) done.life.uses++;
   }
-  reportResult(done.reportId, result);
+  recordResult(done.historyId, result);
   await persist('words', 'phrases').catch(e => toast(e.message));
   renderResult(done, result);
   renderCard(result.used);
@@ -389,7 +389,7 @@ function renderResult(done, r) {
       : `<h3>${t('No clear mistakes')}</h3>`}
     ${section('Say it better', r.upgrades, upgradeItem)}
     ${r.phrase ? `<h3>${t('Lifeline · a phrase that keeps you talking')}</h3><div class="phrase"><div class="body">${hebrew(r.phrase.he, 'b')}<div class="why">${esc(r.phrase.en)}</div></div>${speaker(r.phrase.he)}${saveButton('phrase', r.phrase)}</div>` : ''}
-    <div class="row actions"><button class="btn" data-act="again">${t('Same word again')}</button><button class="btn ghost" data-act="next">${t('Next word')}</button></div><button class="link today" data-act="report">${t('Today’s report')}</button>`);
+    <div class="row actions"><button class="btn" data-act="again">${t('Same word again')}</button><button class="btn ghost" data-act="next">${t('Next word')}</button></div><button class="link today" data-act="history">${t('History and report')}</button>`);
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -413,7 +413,7 @@ async function toggleFlag(button) {
 const ACTIONS = {
   check,
   edit: editTake,
-  report: () => document.querySelector('[data-tab=words]').click(),
+  history: () => document.querySelector('[data-tab=history]').click(),
   discard,
   again: () => { scrollTo({ top: 0 }); startRound(!!take?.typed); },
   next: () => { scrollTo({ top: 0 }); deal(); },

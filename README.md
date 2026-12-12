@@ -25,9 +25,11 @@ Shotef is for people who understand everyday Hebrew but freeze when they have to
 
 Words you save with **+** come back just before you'd forget them. Practiced words don't repeat until you've been through the rest of the deck.
 
-## Report for a teacher
+## History and reports
 
-**Words → Today's report** lists the rounds you played today. Tick the words you want and press **Copy report** to get their times, mistakes and corrections as plain text. The list is cleared when a new day starts, and it never includes the full text of what you said.
+The **History** tab keeps every round with its mistakes, corrections and the text of what you said. Tick the rounds you want and press **Copy report** to get them as plain text, for example for a teacher. You choose whether the text goes in.
+
+To stop saving the text, turn off **Settings → Keep the text of what I say**. Corrections are still saved. History stays in this browser: syncing doesn't move it, but Export and Import do.
 
 ## Sync your phone and computer
 
@@ -77,7 +79,7 @@ The built-in deck and this list were written by AI and haven't been reviewed by 
 
 - The AI is only used when you tap something: Analyze, a speaker, Get helper words, or a test in Settings.
 - Your key, words and progress stay in your browser unless you sync them to another device. Backup files never include the key.
-- Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. The app doesn't store them, or the text of what you said. Corrections from today's rounds are kept for the report until the day ends.
+- Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. Recordings are never stored. The text and corrections are saved in History, only in your browser, and saving the text can be turned off.
 - There are no analytics. The only outside services are OpenRouter and Google Fonts.
 - Don't say anything private. Model providers have their own data policies.
 
@@ -110,7 +112,7 @@ Plain HTML, CSS and JavaScript modules, with no framework, dependencies or backe
 | `js/audio.js` | Recording, and conversion to 16 kHz mono WAV |
 | `js/prompts.js`, `js/check.js` | Prompts, filtering of corrections and the second check |
 | `js/sync.js`, `js/synccode.js`, `js/qr.js` | Sync screens, the contents of a sync link, and drawing QR codes |
-| `js/report.js` | Today's report |
+| `js/history.js` | History and the report |
 | `js/i18n.js`, `js/ru.js` | Language switch and Russian texts, keyed by the English ones |
 | `js/tts.js` | Reading words aloud, with a local cache |
 | `js/deck.js`, `js/mylist.js` | Word lists and the list editor |

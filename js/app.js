@@ -4,7 +4,7 @@ import { initPlay, renderLifelines } from './play.js';
 import { initViews, renderWords } from './views.js';
 import { initMyList, renderMyList } from './mylist.js';
 import { initSettings, openSettings, refreshCatalog } from './settings.js';
-import { initReport, renderReport } from './report.js';
+import { initHistory, renderHistory } from './history.js';
 import { t, lang, translatePage } from './i18n.js';
 import { initSync } from './sync.js';
 import { initDebug } from './debug.js';
@@ -12,7 +12,7 @@ import { maybeOnboard, showAbout } from './onboarding.js';
 import { $, duration, initSharedButtons } from './ui.js';
 
 const VERSION = '0.1.0';
-const ON_OPEN = { words: () => { renderReport(); renderWords(); renderMyList(); }, settings: openSettings };
+const ON_OPEN = { words: () => { renderWords(); renderMyList(); }, history: renderHistory, settings: openSettings };
 
 function renderProgress() {
   const { secs, days } = totals(db.profile);
@@ -44,9 +44,9 @@ document.documentElement.lang = lang;
 translatePage(document.body);
 await load();
 initSharedButtons(renderLifelines);
-initViews(() => { renderLifelines(); renderMyList(); });
+initViews(() => { renderLifelines(); renderMyList(); renderHistory(); });
 initMyList();
-initReport();
+initHistory();
 initPlay(renderProgress);
 initSettings(renderAll);
 initDebug(VERSION);

@@ -31,12 +31,14 @@
     <nav id="nav" aria-label="Sections">
       <button data-tab="play" aria-current="page">Play</button>
       <button data-tab="words">Words</button>
+      <button data-tab="history">History</button>
       <button data-tab="settings">Settings</button>
     </nav>
   </header>
 
   <main>
     <section id="tab-play">
+      <div class="stage">
       <div class="card" id="card">
         <div id="faceEmpty">
           <h2 class="he" lang="he">מוכנים?</h2>
@@ -69,7 +71,9 @@
         </div>
       </div>
       <div class="chips" id="chips"></div>
+      </div>
 
+      <div class="side">
       <div class="controls" id="setup" hidden>
         <div id="lifelines" hidden><h3>Pick a lifeline to try this round</h3><div class="rail" id="rail"></div></div>
         <div class="seg" id="durations" role="group" aria-label="Round length">
@@ -81,13 +85,12 @@
       </div>
       <p class="err" id="err" role="alert"></p>
       <div class="panel" id="result" hidden></div>
+      </div>
     </section>
 
     <section id="tab-words" hidden>
-      <h3>Today’s report</h3>
-      <p class="note" id="reportNote"></p>
-      <div class="list" id="reportList"></div>
-      <div class="row start"><button class="btn ghost" id="copyReport" hidden>Copy report</button></div>
+      <div class="groups">
+      <div class="group">
       <h3>Deal words from</h3>
       <div class="seg" id="sources" role="group" aria-label="Where words come from">
         <button data-source="builtin">Built-in</button><button data-source="mine">My list</button><button data-source="both">Both</button>
@@ -95,38 +98,62 @@
       <p class="note" id="sourceNote"></p>
       <div class="row start"><button class="btn ghost" id="editList"></button></div>
       <details class="fold" id="mineFold"><summary>My list <span class="note" id="mineCount"></span></summary><div class="list" id="mineList"></div></details>
+      </div>
+      <div class="group">
       <h3>Lifelines</h3><div class="list" id="phraseList"></div>
+      </div>
+      <div class="group">
       <h3>Saved words</h3><div class="list" id="wordList"></div>
+      </div>
+      </div>
+
+    </section>
+
+    <section id="tab-history" hidden>
+      <p class="note" id="historyNote"></p>
+      <div class="reportbar" id="reportBar" hidden><button class="btn" id="copyReport"></button><label class="check" id="withTextField"><input type="checkbox" id="withText" checked><span>Include what I said</span></label></div>
+      <div id="historyList"></div>
+      <div class="row"><button class="btn ghost" id="olderBtn" hidden>Show older</button></div>
     </section>
 
     <section id="tab-settings" hidden>
+      <div class="groups">
+      <div class="group">
       <h3>OpenRouter key</h3>
       <div class="inline"><input type="text" class="secret" id="key" name="openrouter-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore placeholder="sk-or-…" aria-label="OpenRouter key"><button class="btn ghost" id="showKey" aria-pressed="false">Show</button></div>
       <div class="row start"><button class="btn" id="testKey">Test key</button><span class="status" id="keyStatus" role="status"></span></div>
       <p class="note"><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Create a key at openrouter.ai</a>. Create a separate key with a spending limit for this app, and turn off auto top-up. OpenRouter only accepts recordings when your balance is at least $0.50.</p>
-
+      </div>
+      <div class="group">
       <h3>Models</h3>
       <label class="field">Dealing words<select data-setting="dealModel"></select></label>
       <label class="field">Listening and correcting<select data-setting="checkModel"></select></label>
       <label class="check"><input type="checkbox" data-setting="verify"><span>Double-check every fix<small>A second look that drops doubtful corrections.</small></span></label>
       <label class="field" id="verifyField">Double-checking<select data-setting="verifyModel"></select></label>
-
+      </div>
+      <div class="group">
       <h3>Voice</h3>
       <label class="field">Voice model<select data-setting="ttsModel"></select></label>
       <label class="field">Voice<select id="voiceSelect"></select><input id="voiceText" placeholder="Voice id" autocapitalize="off" hidden></label>
       <button class="btn ghost" id="compareBtn">Compare voices</button>
-
+      </div>
+      <div class="group">
       <h3>Sync your devices</h3>
       <p class="note">Moves your words, minutes, streak and key to another phone or computer.</p>
       <div class="row start"><button class="btn" id="sendBtn">Send to another device</button><button class="btn ghost" id="receiveBtn">Get from another device</button></div>
-
+      </div>
+      <div class="group">
       <h3>Your data</h3>
       <div class="row start"><button class="btn ghost" id="exportBtn">Export</button><button class="btn ghost" id="shareBtn" hidden>Share backup</button><button class="btn ghost" id="importBtn">Import</button><input type="file" id="importFile" accept="application/json,.json" hidden></div>
+      <label class="check"><input type="checkbox" data-setting="keepText"><span>Keep the text of what I say<small>Saved in History, only in this browser. Corrections are kept either way.</small></span></label>
       <details class="fold"><summary>Flagged fixes <span id="flagCount"></span></summary><div class="list" id="flagList"></div></details>
       <button class="btn ghost danger" id="wipeBtn">Delete all my data</button>
-
+      </div>
+      <div class="group">
       <h3>Privacy</h3>
-      <p class="note">When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. This app never stores it, plays it back or keeps the text. Don’t say anything private. Your key, words and progress stay in this browser.</p>
+      <p class="note">When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. This app never stores the recording or plays it back. The text and corrections are saved in History, only in this browser. Don’t say anything private. Your key, words and progress stay in this browser too.</p>
+      </div>
+      </div>
 
       <div id="debug" hidden>
         <h3>Share the app with a key</h3>

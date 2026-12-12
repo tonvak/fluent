@@ -3,8 +3,8 @@ const CACHE = 'shotef-shell-v1';
 const SLOW_MS = 3000;
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'data/words.json',
-  'js/api.js', 'js/app.js', 'js/audio.js', 'js/check.js', 'js/debug.js', 'js/deck.js', 'js/mylist.js', 'js/i18n.js', 'js/idb.js', 'js/onboarding.js', 'js/play.js',
-  'js/prompts.js', 'js/qr.js', 'js/report.js', 'js/ru.js', 'js/settings.js', 'js/srs.js', 'js/store.js', 'js/sync.js', 'js/synccode.js', 'js/text.js', 'js/tts.js', 'js/ui.js', 'js/views.js',
+  'js/api.js', 'js/app.js', 'js/audio.js', 'js/check.js', 'js/debug.js', 'js/deck.js', 'js/mylist.js', 'js/history.js', 'js/i18n.js', 'js/idb.js', 'js/onboarding.js', 'js/play.js',
+  'js/prompts.js', 'js/qr.js', 'js/ru.js', 'js/settings.js', 'js/srs.js', 'js/store.js', 'js/sync.js', 'js/synccode.js', 'js/text.js', 'js/tts.js', 'js/ui.js', 'js/views.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 const SHELL_URLS = new Set(SHELL.map(file => new URL(file, self.registration.scope).href));

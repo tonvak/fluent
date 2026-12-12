@@ -2,6 +2,7 @@ import { getKey, setKey, hasKey, keyInfo, testKey, loadCatalog, getCatalog, find
 import { db, settings, setSetting, exportData, parseBackup, importData, deleteEverything } from './store.js';
 import { dayKey, totals } from './srs.js';
 import { sayWith, clearClips, stopSpeaking } from './tts.js';
+import { hasTexts, deleteTexts } from './history.js';
 import { renderFlags } from './views.js';
 import { renderDebug } from './debug.js';
 import { t } from './i18n.js';
@@ -188,10 +189,18 @@ const contents = ({ words, phrases, mine, profile }) => t('saved words: {words},
   words: words.length, phrases: phrases.length, mine: mine.length, time: duration(totals(profile).secs),
 });
 
+async function stopKeepingText() {
+  if (!hasTexts()) return setSetting('keepText', false);
+  const answer = await choose(t('Delete saved texts too?'), t('New rounds won’t save what you said. What about the texts already in History? Corrections stay either way.'), [[t('Delete the texts'), 'delete'], [t('Keep them'), 'keep']]);
+  if (answer) setSetting('keepText', false);
+  if (answer === 'delete') await deleteTexts().catch(e => toast(e.message));
+  renderSettings();
+}
+
 async function importFile(file, onImported) {
   try {
     const backup = parseBackup(await file.text());
-    const summary = t('This backup has {what}. Merge keeps what’s already here. Replace deletes it first.', { what: contents(backup) });
+    const summary = t('This backup has {what}. Merge keeps what’s already here. Replace deletes it first.', { what: `${contents(backup)}, ${t('rounds in history: {n}', { n: backup.history.length })}` });
     const mode = await choose(t('Import backup'), summary, [[t('Merge'), 'merge'], [t('Replace'), 'replace']]);
     if (!mode) return;
     await importData(backup, mode);
@@ -202,7 +211,7 @@ async function importFile(file, onImported) {
 }
 
 async function wipe() {
-  const sure = await choose(t('Delete everything?'), t('This removes everything from this browser, including your settings and your key ({what}). It can’t be undone.', { what: contents(db) }), [[t('Delete it all'), 'yes']]);
+  const sure = await choose(t('Delete everything?'), t('This removes everything from this browser, including your settings and your key ({what}). It can’t be undone.', { what: `${contents(db)}, ${t('rounds in history: {n}', { n: db.history.length })}` }), [[t('Delete it all'), 'yes']]);
   if (!sure) return;
   await clearClips();
   await deleteEverything();
@@ -237,6 +246,10 @@ export function initSettings(onImported) {
   $('tab-settings').addEventListener('change', e => {
     const name = e.target.dataset.setting;
     if (!name) return;
+    if (name === 'keepText' && !e.target.checked) {
+      stopKeepingText();
+      return;
+    }
     if (name === 'ttsModel') chooseVoice(e.target.value);
     else setSetting(name, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
     renderModels();

@@ -3,13 +3,13 @@ import { NEW_STABILITY, dayKey } from './srs.js';
 import { strip, uid } from './text.js';
 import { t } from './i18n.js';
 
-const LISTS = ['words', 'phrases', 'flags', 'mine'];
+const LISTS = ['words', 'phrases', 'flags', 'mine', 'history'];
 const emptyProfile = () => ({ devices: {}, recent: [] });
 const RECENT = 80;
 const DEVICE_KEY = 'shotef.device';
 const LEGACY_DEVICE = 'legacy';
 
-export const db = { words: [], phrases: [], flags: [], mine: [], profile: emptyProfile() };
+export const db = { words: [], phrases: [], flags: [], mine: [], history: [], profile: emptyProfile() };
 
 export const DEFAULTS = {
   dealModel: 'google/gemini-3.5-flash-lite',
@@ -20,6 +20,7 @@ export const DEFAULTS = {
   verify: true,
   duration: 60,
   deckSource: 'builtin',
+  keepText: true,
 };
 
 const readLocal = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -138,10 +139,19 @@ const num = (value, fallback = 0) => Number.isFinite(Number(value)) && value !==
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const cleanCounts = (counts, valid) => Object.fromEntries(Object.entries(isRecord(counts) ? counts : {}).filter(([key]) => valid(key)).map(([key, n]) => [key, num(n)]));
 
+const cleanRows = (list, names) => (Array.isArray(list) ? list : []).filter(isRecord).map(row => Object.fromEntries(names.map(name => [name, strip(row[name])])));
+const cleanResult = r => ({
+  fluency: num(r.fluency),
+  fixes: cleanRows(r.fixes, ['said', 'better', 'why']),
+  upgrades: cleanRows(r.upgrades, ['said', 'better', 'why']),
+  answers: cleanRows(r.answers, ['asked', 'he', 'en', 'note']),
+});
+
 const CLEAN = {
   words: w => ({ id: String(w.id), he: strip(w.he), en: strip(w.en), S: Math.min(365, Math.max(0.2, num(w.S, NEW_STABILITY))), last: num(w.last, Date.now()), reps: num(w.reps), added: num(w.added, Date.now()) }),
   phrases: p => ({ id: String(p.id), he: strip(p.he), en: strip(p.en), uses: num(p.uses), added: num(p.added, Date.now()) }),
   flags: ({ transcript, ...f }) => ({ ...f, id: String(f.id) }),
+  history: r => ({ id: String(r.id), at: num(r.at, Date.now()), he: strip(r.he), en: strip(r.en), secs: num(r.secs), typed: !!r.typed, text: strip(r.text), ...(isRecord(r.result) && { result: cleanResult(r.result) }) }),
   mine: w => ({ id: strip(w.he), he: strip(w.he), en: strip(w.en), ex: strip(w.ex) }),
 };
 
@@ -152,7 +162,7 @@ export function parseBackup(text) {
   const clean = {};
   for (const list of LISTS) {
     clean[list] = (Array.isArray(data[list]) ? data[list] : [])
-      .filter(item => isRecord(item) && item.id && (!['words', 'phrases', 'mine'].includes(list) || strip(item.he)))
+      .filter(item => isRecord(item) && item.id && (list === 'flags' || strip(item.he)))
       .map(CLEAN[list]);
   }
   const sessions = (Array.isArray(data.sessions) ? data.sessions : []).filter(isRecord);
@@ -205,6 +215,7 @@ export function mergeData(mine, theirs) {
     words: byHebrew(byId(mine.words, theirs.words, newest), newest),
     phrases: byHebrew(byId(mine.phrases, theirs.phrases, mostUsed), mostUsed),
     flags: byId(mine.flags, theirs.flags, a => a),
+    history: byId(mine.history || [], theirs.history || [], a => a),
     mine: byId(mine.mine, theirs.mine, (a, b) => ({ ...a, en: a.en || b.en, ex: a.ex || b.ex })),
     profile: { devices: mergeDevices(mine.profile.devices, theirs.profile.devices), recent: mine.profile.recent },
   };
