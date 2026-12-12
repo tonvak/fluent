@@ -1,5 +1,5 @@
 import { db, settings, setSetting, setMine, findWord } from './store.js';
-import { practiceCounts, recall } from './srs.js';
+import { recall, totals } from './srs.js';
 import { loadBuiltIn, parseList, listText } from './deck.js';
 import { $, esc, hebrew, speaker, removeButton, openDialog, toast } from './ui.js';
 
@@ -17,7 +17,7 @@ function statusOf({ he }, counts) {
 const progress = (words, counts) => `${words.filter(w => counts.has(w.he)).length} of ${words.length} practiced`;
 
 export async function renderMyList() {
-  const counts = practiceCounts(db.sessions);
+  const counts = totals(db.profile).practiced;
   const { mine } = db;
   const source = mine.length ? settings.deckSource : 'builtin';
   for (const b of $('sources').children) b.setAttribute('aria-pressed', b.dataset.source === source);

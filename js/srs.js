@@ -53,15 +53,20 @@ export function level(secs) {
   return { index, name, progress: next ? (secs - from) / (next[0] - from) : 1, next: next?.[1], secsLeft: next ? next[0] - secs : 0 };
 }
 
-export function practiceCounts(sessions) {
-  const counts = new Map();
-  for (const { word } of sessions) counts.set(word, (counts.get(word) || 0) + 1);
-  return counts;
+// Every device only ever adds to its own counters, so copies can be merged in any order without counting twice.
+export function totals({ devices }) {
+  const all = { secs: 0, days: {}, practiced: new Map() };
+  for (const { secs, days, practiced } of Object.values(devices)) {
+    all.secs += secs;
+    for (const [day, n] of Object.entries(days)) all.days[day] = (all.days[day] || 0) + n;
+    for (const [word, n] of Object.entries(practiced)) all.practiced.set(word, (all.practiced.get(word) || 0) + n);
+  }
+  return all;
 }
 
 // Prefers the least-practiced words, so nothing repeats before the rest of the deck has had a turn.
 // On a short list only the last half counts as recent, otherwise every word would.
-export function pickWord(deck, { profile, words, sessions }) {
+export function pickWord(deck, { profile, words }) {
   const inDeck = new Set(deck.map(w => w.he));
   const recent = new Set(profile.recent.filter(he => inDeck.has(he)).slice(-Math.floor(deck.length / 2)));
   if (deck.length < 2) recent.clear();
@@ -69,7 +74,7 @@ export function pickWord(deck, { profile, words, sessions }) {
   const rested = deck.filter(w => !recent.has(w.he));
   const fresh = rested.filter(w => !saved.has(w.he));
   const candidates = fresh.length ? fresh : rested;
-  const counts = practiceCounts(sessions);
+  const counts = totals(profile).practiced;
   const timesPracticed = w => counts.get(w.he) || 0;
   const fewest = candidates.reduce((min, w) => Math.min(min, timesPracticed(w)), Infinity);
   const pool = candidates.filter(w => timesPracticed(w) === fewest);

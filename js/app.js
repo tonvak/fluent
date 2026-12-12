@@ -1,7 +1,7 @@
 import { db, load } from './store.js';
-import { level, streak } from './srs.js';
+import { level, streak, totals } from './srs.js';
 import { initPlay, renderLifelines } from './play.js';
-import { initViews, renderWords, renderHistory } from './views.js';
+import { initViews, renderWords } from './views.js';
 import { initMyList, renderMyList } from './mylist.js';
 import { initSettings, openSettings, refreshCatalog } from './settings.js';
 import { initDebug } from './debug.js';
@@ -9,10 +9,10 @@ import { maybeOnboard, showAbout } from './onboarding.js';
 import { $, duration, initSharedButtons } from './ui.js';
 
 const VERSION = '0.1.0';
-const ON_OPEN = { words: () => { renderWords(); renderMyList(); }, history: renderHistory, settings: openSettings };
+const ON_OPEN = { words: () => { renderWords(); renderMyList(); }, settings: openSettings };
 
 function renderProgress() {
-  const { secs, days } = db.profile;
+  const { secs, days } = totals(db.profile);
   const now = level(secs);
   $('streak').textContent = streak(days);
   $('talk').textContent = duration(secs);

@@ -2,11 +2,13 @@ import * as idb from './idb.js';
 import { NEW_STABILITY, dayKey } from './srs.js';
 import { strip, uid } from './text.js';
 
-const LISTS = ['words', 'phrases', 'sessions', 'flags', 'mine'];
-const emptyProfile = () => ({ secs: 0, days: {}, recent: [] });
+const LISTS = ['words', 'phrases', 'flags', 'mine'];
+const emptyProfile = () => ({ devices: {}, recent: [] });
 const RECENT = 80;
+const DEVICE_KEY = 'shotef.device';
+const LEGACY_DEVICE = 'legacy';
 
-export const db = { words: [], phrases: [], sessions: [], flags: [], mine: [], profile: emptyProfile() };
+export const db = { words: [], phrases: [], flags: [], mine: [], profile: emptyProfile() };
 
 export const DEFAULTS = {
   dealModel: 'google/gemini-3.5-flash-lite',
@@ -15,7 +17,6 @@ export const DEFAULTS = {
   ttsModel: 'google/gemini-3.8-flash-tts',
   ttsVoice: 'Kore',
   verify: true,
-  keepTranscripts: true,
   duration: 60,
   deckSource: 'builtin',
 };
@@ -38,7 +39,27 @@ export async function load() {
     const saved = await idb.get('data', name).catch(() => readLocal(`shotef.data.${name}`));
     if (saved) db[name] = saved;
   }
+  await dropHistory();
   navigator.storage?.persist?.().catch(() => {});
+}
+
+// Version 0.1 kept every round with its transcript. Only the counts are worth keeping.
+function upgradeProfile(profile, sessions) {
+  if (profile.devices) return profile;
+  const practiced = {};
+  for (const { word } of sessions) practiced[word] = (practiced[word] || 0) + 1;
+  return { devices: { [LEGACY_DEVICE]: { secs: profile.secs || 0, days: profile.days || {}, practiced } }, recent: profile.recent || [] };
+}
+
+async function dropHistory() {
+  const sessions = await idb.get('data', 'sessions').catch(() => readLocal('shotef.data.sessions'));
+  const hasOldFlags = db.flags.some(f => 'transcript' in f);
+  if (!sessions && db.profile.devices && !hasOldFlags) return;
+  db.profile = upgradeProfile(db.profile, sessions || []);
+  db.flags = db.flags.map(({ transcript, ...flag }) => flag);
+  await persist('profile', 'flags');
+  await idb.remove('data', ['sessions']).catch(() => {});
+  localStorage.removeItem('shotef.data.sessions');
 }
 
 export async function persist(...names) {
@@ -89,21 +110,24 @@ export function markDealt(he) {
   return persist('profile');
 }
 
-export function addSession(session) {
-  db.sessions.push(session);
-  countSession(db.profile, session);
-  return persist('sessions', 'profile');
+function deviceId() {
+  const id = localStorage.getItem(DEVICE_KEY) || uid();
+  localStorage.setItem(DEVICE_KEY, id);
+  return id;
 }
 
-function countSession(profile, session) {
-  const day = dayKey(session.at);
-  profile.secs += session.talked;
-  profile.days[day] = (profile.days[day] || 0) + 1;
+export function addRound({ word, secs }) {
+  const mine = db.profile.devices[deviceId()] ??= { secs: 0, days: {}, practiced: {} };
+  const day = dayKey();
+  mine.secs += secs;
+  mine.days[day] = (mine.days[day] || 0) + 1;
+  mine.practiced[word] = (mine.practiced[word] || 0) + 1;
+  return persist('profile');
 }
 
 export const exportData = () => ({
   app: 'shotef',
-  version: 1,
+  version: 2,
   exportedAt: new Date().toISOString(),
   ...Object.fromEntries([...LISTS, 'profile'].map(name => [name, db[name]])),
   settings: Object.fromEntries(Object.keys(DEFAULTS).map(name => [name, settings[name]])),
@@ -111,17 +135,12 @@ export const exportData = () => ({
 
 const num = (value, fallback = 0) => Number.isFinite(Number(value)) && value !== null ? Number(value) : fallback;
 const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
-const cleanPair = p => isRecord(p) && strip(p.he) ? { he: strip(p.he), en: strip(p.en) } : null;
+const cleanCounts = (counts, valid) => Object.fromEntries(Object.entries(isRecord(counts) ? counts : {}).filter(([key]) => valid(key)).map(([key, n]) => [key, num(n)]));
 
 const CLEAN = {
   words: w => ({ id: String(w.id), he: strip(w.he), en: strip(w.en), S: Math.min(365, Math.max(0.2, num(w.S, NEW_STABILITY))), last: num(w.last, Date.now()), reps: num(w.reps), added: num(w.added, Date.now()) }),
   phrases: p => ({ id: String(p.id), he: strip(p.he), en: strip(p.en), uses: num(p.uses), added: num(p.added, Date.now()) }),
-  sessions: s => ({
-    id: String(s.id), at: num(s.at), word: strip(s.word), wordEn: strip(s.wordEn), dur: num(s.dur), talked: num(s.talked),
-    ...(typeof s.transcript === 'string' && { transcript: strip(s.transcript) }),
-    fixes: (Array.isArray(s.fixes) ? s.fixes : []).filter(isRecord), phrase: cleanPair(s.phrase), fluency: num(s.fluency),
-  }),
-  flags: f => ({ ...f, id: String(f.id) }),
+  flags: ({ transcript, ...f }) => ({ ...f, id: String(f.id) }),
   mine: w => ({ id: strip(w.he), he: strip(w.he), en: strip(w.en), ex: strip(w.ex) }),
 };
 
@@ -135,11 +154,15 @@ export function parseBackup(text) {
       .filter(item => isRecord(item) && item.id && (!['words', 'phrases', 'mine'].includes(list) || strip(item.he)))
       .map(CLEAN[list]);
   }
-  const p = isRecord(data.profile) ? data.profile : {};
+  const sessions = (Array.isArray(data.sessions) ? data.sessions : []).filter(isRecord);
+  const profile = upgradeProfile(isRecord(data.profile) ? data.profile : {}, sessions);
   clean.profile = {
-    secs: num(p.secs),
-    days: Object.fromEntries(Object.entries(isRecord(p.days) ? p.days : {}).filter(([day]) => /^\d{4}-\d\d-\d\d$/.test(day)).map(([day, n]) => [day, num(n)])),
-    recent: (Array.isArray(p.recent) ? p.recent : []).map(strip).slice(-RECENT),
+    devices: Object.fromEntries(Object.entries(isRecord(profile.devices) ? profile.devices : {}).filter(([, d]) => isRecord(d)).map(([id, d]) => [id, {
+      secs: num(d.secs),
+      days: cleanCounts(d.days, day => /^\d{4}-\d\d-\d\d$/.test(day)),
+      practiced: cleanCounts(d.practiced, word => strip(word)),
+    }])),
+    recent: (Array.isArray(profile.recent) ? profile.recent : []).map(strip).slice(-RECENT),
   };
   clean.settings = Object.fromEntries(Object.entries(isRecord(data.settings) ? data.settings : {})
     .filter(([name, value]) => name in DEFAULTS && typeof value === typeof DEFAULTS[name]));
@@ -159,27 +182,38 @@ const byHebrew = (items, pick) => {
   return [...all.values()];
 };
 
+const highest = (a, b) => {
+  const all = { ...a };
+  for (const [key, n] of Object.entries(b)) all[key] = Math.max(all[key] || 0, n);
+  return all;
+};
+
+function mergeDevices(mine, theirs) {
+  const all = { ...mine };
+  for (const [id, d] of Object.entries(theirs)) {
+    const own = all[id] || { secs: 0, days: {}, practiced: {} };
+    all[id] = { secs: Math.max(own.secs, d.secs), days: highest(own.days, d.days), practiced: highest(own.practiced, d.practiced) };
+  }
+  return all;
+}
+
 export function mergeData(mine, theirs) {
   const newest = (a, b) => b.last > a.last ? b : a;
   const mostUsed = (a, b) => b.uses > a.uses ? b : a;
-  const known = new Set(mine.sessions.map(s => s.id));
-  const profile = { secs: mine.profile.secs, days: { ...mine.profile.days }, recent: mine.profile.recent };
-  theirs.sessions.filter(s => !known.has(s.id)).forEach(s => countSession(profile, s));
-  profile.secs = Math.max(profile.secs, theirs.profile.secs);
-  for (const [day, n] of Object.entries(theirs.profile.days)) profile.days[day] = Math.max(profile.days[day] || 0, n);
   return {
     words: byHebrew(byId(mine.words, theirs.words, newest), newest),
     phrases: byHebrew(byId(mine.phrases, theirs.phrases, mostUsed), mostUsed),
-    sessions: byId(mine.sessions, theirs.sessions, a => a).sort((a, b) => a.at - b.at),
     flags: byId(mine.flags, theirs.flags, a => a),
     mine: byId(mine.mine, theirs.mine, (a, b) => ({ ...a, en: a.en || b.en, ex: a.ex || b.ex })),
-    profile,
+    profile: { devices: mergeDevices(mine.profile.devices, theirs.profile.devices), recent: mine.profile.recent },
   };
 }
 
 export async function importData(backup, mode) {
   const { settings: theirSettings, ...data } = backup;
   Object.assign(db, mode === 'merge' ? mergeData(db, data) : data);
+  // The backup may hold an older copy of this device's counters, so count on from a new one.
+  if (mode === 'replace') localStorage.removeItem(DEVICE_KEY);
   if (mode === 'replace') for (const [name, value] of Object.entries(theirSettings)) setSetting(name, value);
   await persist(...LISTS, 'profile');
 }

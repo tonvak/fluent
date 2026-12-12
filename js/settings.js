@@ -1,6 +1,6 @@
 import { getKey, setKey, hasKey, keyInfo, testKey, loadCatalog, getCatalog, findTtsModel } from './api.js';
 import { db, settings, setSetting, exportData, parseBackup, importData, deleteEverything } from './store.js';
-import { dayKey } from './srs.js';
+import { dayKey, totals } from './srs.js';
 import { sayWith, clearClips, stopSpeaking } from './tts.js';
 import { renderFlags } from './views.js';
 import { renderDebug } from './debug.js';
@@ -186,7 +186,7 @@ async function importFile(file, onImported) {
   try {
     const backup = parseBackup(await file.text());
     const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    const summary = `This backup has ${count(backup.words.length, 'word')}, ${count(backup.phrases.length, 'lifeline')} and ${count(backup.sessions.length, 'round')}. Merge keeps what’s already here. Replace deletes it first.`;
+    const summary = `This backup has ${count(backup.words.length, 'saved word')}, ${count(backup.phrases.length, 'lifeline')}, ${count(backup.mine.length, 'list word')} and ${duration(totals(backup.profile).secs)} of talking. Merge keeps what’s already here. Replace deletes it first.`;
     const mode = await choose('Import backup', summary, [['Merge', 'merge'], ['Replace', 'replace']]);
     if (!mode) return;
     await importData(backup, mode);
@@ -197,7 +197,7 @@ async function importFile(file, onImported) {
 }
 
 async function wipe() {
-  const size = `${db.words.length} words, ${db.phrases.length} lifelines, ${db.sessions.length} rounds`;
+  const size = `${db.words.length} saved words, ${db.phrases.length} lifelines, ${db.mine.length} words in your list and ${duration(totals(db.profile).secs)} of talking`;
   const sure = await choose('Delete everything?', `This removes ${size}, your settings and your key from this browser. It can’t be undone.`, [['Delete it all', 'yes']]);
   if (!sure) return;
   await clearClips();

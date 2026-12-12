@@ -31,7 +31,6 @@
     <nav id="nav" aria-label="Sections">
       <button data-tab="play" aria-current="page">Play</button>
       <button data-tab="words">Words</button>
-      <button data-tab="history">History</button>
       <button data-tab="settings">Settings</button>
     </nav>
   </header>
@@ -96,8 +95,6 @@
       <h3>Saved words</h3><div class="list" id="wordList"></div>
     </section>
 
-    <section id="tab-history" hidden><div class="list" id="historyList"></div></section>
-
     <section id="tab-settings" hidden>
       <h3>OpenRouter key</h3>
       <div class="inline"><input type="text" class="secret" id="key" name="openrouter-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore placeholder="sk-or-…" aria-label="OpenRouter key"><button class="btn ghost" id="showKey" aria-pressed="false">Show</button></div>
@@ -116,13 +113,12 @@
       <button class="btn ghost" id="compareBtn">Compare voices</button>
 
       <h3>Your data</h3>
-      <label class="check"><input type="checkbox" data-setting="keepTranscripts"><span>Keep transcripts<small>When off, history keeps the fixes but not what you said.</small></span></label>
       <div class="row start"><button class="btn ghost" id="exportBtn">Export</button><button class="btn ghost" id="shareBtn" hidden>Share backup</button><button class="btn ghost" id="importBtn">Import</button><input type="file" id="importFile" accept="application/json,.json" hidden></div>
       <details class="fold"><summary>Flagged fixes <span id="flagCount"></span></summary><div class="list" id="flagList"></div></details>
       <button class="btn ghost danger" id="wipeBtn">Delete all my data</button>
 
       <h3>Privacy</h3>
-      <p class="note">When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. This app never stores it or plays it back. Don’t say anything private. Your key, words and history stay in this browser.</p>
+      <p class="note">When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. This app never stores it, plays it back or keeps the text. Don’t say anything private. Your key, words and progress stay in this browser.</p>
 
       <div id="debug" hidden>
         <h3>Debug: last round</h3>

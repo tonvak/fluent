@@ -3,8 +3,8 @@ import { Recorder, toWav, toBase64, micHelp, micSupported } from './audio.js';
 import { checkRound } from './check.js';
 import { activeDeck, loadBuiltIn } from './deck.js';
 import { dealPrompt } from './prompts.js';
-import { db, settings, setSetting, persist, markDealt, fillWord, addSession, removeItem } from './store.js';
-import { dueWords, pickWord, review, level } from './srs.js';
+import { db, settings, setSetting, persist, markDealt, fillWord, addRound, removeItem } from './store.js';
+import { dueWords, pickWord, review, level, totals } from './srs.js';
 import { prefetch, stopSpeaking } from './tts.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
@@ -220,7 +220,7 @@ async function endRound(reason) {
   clearInterval(ended.timer);
   round = null;
   $('nav').classList.remove('locked');
-  const mine = take = { card, secs, life: ended.life, dur: ended.secs };
+  const mine = take = { card, secs, life: ended.life };
   renderCard();
   $('setup').hidden = true;
 
@@ -246,6 +246,8 @@ async function endRound(reason) {
     discard();
     return;
   }
+  if (!ended.recorder?.heardNothing) await countRound(mine);
+  if (take !== mine) return;
   if (ended.recorder?.heardNothing) askAboutTake('That recording sounds silent. The mic may have been muted or covered.');
   else if (reason === 'left') askAboutTake(`You left the app, so the round stopped at ${clock(secs)}. What you said up to there is safe.`);
   else if (reason === 'lost') askAboutTake(`The mic was interrupted at ${clock(secs)}. What you said up to there is safe.`);
@@ -253,7 +255,7 @@ async function endRound(reason) {
   else askAboutTake(`Done! You ${ended.typed ? 'wrote' : 'talked'} for ${duration(secs)}.`);
 }
 
-const takeActions = label => `<div class="row actions"><button class="btn" data-act="check">${label}</button><button class="btn ghost" data-act="skip">Save without analyzing</button><button class="btn ghost" data-act="discard">Throw it away</button></div>`;
+const takeActions = label => `<div class="row actions"><button class="btn" data-act="check">${label}</button><button class="btn ghost" data-act="discard">Throw it away</button></div>`;
 
 function askAboutTake(message) {
   showResult(`<p class="center">${esc(message)}</p>${takeActions('Analyze')}<p class="note center">Nothing is sent until you press Analyze.</p>`);
@@ -306,40 +308,37 @@ function reviewWords({ card: played }, result) {
   }
 }
 
-async function finish(done, result) {
-  const before = level(db.profile.secs).index;
-  if (result) reviewWords(done, result);
-  if (result?.lifelineUsed) done.life.uses++;
-  const session = {
-    id: uid(), at: Date.now(), word: done.card.he, wordEn: done.card.en, dur: done.dur, talked: done.secs,
-    ...(settings.keepTranscripts && result && { transcript: result.transcript }),
-    fixes: result?.fixes || [], phrase: result?.phrase || null, fluency: result?.fluency || 0,
-  };
-  try {
-    await addSession(session);
-    await persist('words', 'phrases');
-  } catch (e) { toast(e.message); }
-
-  const now = level(db.profile.secs);
-  const levelUp = now.index > before;
-  if (levelUp) confetti();
+// Talking counts as practice whether or not the round gets analyzed.
+async function countRound(done) {
+  if (done.counted) return;
+  done.counted = true;
+  const before = level(totals(db.profile).secs).index;
+  await addRound({ word: done.card.he, secs: done.secs }).catch(e => toast(e.message));
+  const now = level(totals(db.profile).secs);
+  if (now.index > before) {
+    done.newLevel = now.name;
+    confetti();
+  }
   restartAnimation($('streakBox'), 'bump');
   onProgress();
-  if (result) renderResult(done, result, levelUp && now.name);
-  else {
-    discard();
-    toast(`Saved ${duration(done.secs)} of talking`);
-  }
-  renderCard(result?.used);
+}
+
+async function finish(done, result) {
+  await countRound(done);
+  reviewWords(done, result);
+  if (result.lifelineUsed) done.life.uses++;
+  await persist('words', 'phrases').catch(e => toast(e.message));
+  renderResult(done, result);
+  renderCard(result.used);
 }
 
 const VERIFY_NOTE = { failed: '<p class="note">The double-check didn’t run this time, so treat these with care.</p>' };
 
-function renderResult(done, r, newLevel) {
+function renderResult(done, r) {
   done.result = r;
   done.blob = null;
   showResult(`
-    <div class="scoreline"><b>${duration(done.secs)}</b><span>${done.typed ? 'written' : 'talked'}${r.lifelineUsed ? ' · lifeline used' : ''}${newLevel ? ` · new level: ${esc(newLevel)}` : ''}</span>
+    <div class="scoreline"><b>${duration(done.secs)}</b><span>${done.typed ? 'written' : 'talked'}${r.lifelineUsed ? ' · lifeline used' : ''}${done.newLevel ? ` · new level: ${esc(done.newLevel)}` : ''}</span>
       <span class="stars" role="img" aria-label="Fluency ${r.fluency} out of 5">${'★'.repeat(r.fluency)}${'☆'.repeat(5 - r.fluency)}</span></div>
     <h3>${done.typed ? 'What you wrote' : 'What you said'}</h3>${transcriptBlock(r.transcript)}
     ${r.praise ? `<p class="praise">${esc(r.praise)}</p>` : ''}
@@ -359,7 +358,7 @@ async function toggleFlag(button) {
   try {
     if (existing) await removeItem('flags', existing.id);
     else {
-      const flag = { id: uid(), at: Date.now(), word: played.he, transcript: result.transcript, fix, models: { check: settings.checkModel, verify: result.verified } };
+      const flag = { id: uid(), at: Date.now(), word: played.he, fix, models: { check: settings.checkModel, verify: result.verified } };
       db.flags.push(flag);
       button.dataset.flagId = flag.id;
       await persist('flags');
@@ -372,7 +371,6 @@ async function toggleFlag(button) {
 const ACTIONS = {
   check,
   discard,
-  skip: () => finish(take, null),
   again: () => { scrollTo({ top: 0 }); startRound(!!take?.typed); },
   next: () => { scrollTo({ top: 0 }); deal(); },
 };

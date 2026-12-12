@@ -1,9 +1,8 @@
 import { db, removeItem } from './store.js';
 import { recall } from './srs.js';
-import { $, esc, hebrew, speaker, removeButton, clock, toast } from './ui.js';
+import { $, esc, hebrew, speaker, removeButton, toast } from './ui.js';
 
 const newestFirst = (items, field) => [...items].sort((a, b) => b[field] - a[field]);
-const when = time => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const emptyNote = text => `<p class="empty-note">${text}</p>`;
 
 export const fixPair = fix => `<div class="pair he" lang="he"><s>${esc(fix.said)}</s> ← <ins data-say="${esc(fix.better)}">${esc(fix.better)}</ins></div>`;
@@ -16,23 +15,9 @@ export function renderWords() {
     || emptyNote('Tap + on any word to remember it. Saved words come back as review words right before you’d forget them.');
 }
 
-function historyItem(s) {
-  const fixes = s.fixes.map(f => `<div class="item"><div class="body">${fixPair(f)}<div class="why">${esc(f.why)}</div></div>${speaker(f.better)}</div>`).join('');
-  const phrase = s.phrase ? `<div class="item"><div class="body"><div class="why">Lifeline · ${esc(s.phrase.en)}</div>${hebrew(s.phrase.he, 'b')}</div>${speaker(s.phrase.he)}</div>` : '';
-  const details = (s.transcript ? transcriptBlock(s.transcript) : '') + fixes + phrase;
-  return `<details class="fold">
-    <summary><span class="hw he" lang="he">${esc(s.word)}</span><span class="note">${when(s.at)} · ${clock(s.talked)}${s.fluency ? ` · ${'★'.repeat(s.fluency)}` : ''}</span></summary>
-    ${details || '<p class="note">Nothing else was saved for this round.</p>'}
-  </details>`;
-}
-
-export function renderHistory() {
-  $('historyList').innerHTML = newestFirst(db.sessions, 'at').map(historyItem).join('') || emptyNote('Your past rounds show up here.');
-}
-
 export function renderFlags() {
   $('flagCount').textContent = `(${db.flags.length})`;
-  $('flagList').innerHTML = newestFirst(db.flags, 'at').map(f => `<div class="item"><div class="body">${fixPair(f.fix || {})}<div class="why">${esc(f.fix?.why)}</div><div class="why he" lang="he" dir="auto">${esc(f.transcript)}</div></div>${removeButton('flags', f.id)}</div>`).join('')
+  $('flagList').innerHTML = newestFirst(db.flags, 'at').map(f => `<div class="item"><div class="body">${fixPair(f.fix || {})}<div class="why">${esc(f.fix?.why)}</div></div>${removeButton('flags', f.id)}</div>`).join('')
     || emptyNote('Tap the flag on a fix that looks wrong to collect it here.');
 }
 

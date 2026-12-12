@@ -15,9 +15,9 @@ On iPhone, install the app before you set it up. The installed app and Safari ke
 
 ## Privacy
 
-When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. Nothing is sent before that, and the app never stores a recording or plays it back. Rounds stop at 10 minutes. Don't say anything private.
+When you press Analyze, your recording is sent to OpenRouter and the model provider for checking. Nothing is sent before that, and the app never stores a recording, plays it back or keeps the text. Rounds stop at 10 minutes. Don't say anything private.
 
-The key, saved words and history stay in your browser. Exports never include the key. There are no analytics; the only third parties are OpenRouter and Google Fonts.
+The key, saved words and progress stay in your browser. Exports never include the key. There are no analytics; the only third parties are OpenRouter and Google Fonts.
 
 ## Run it locally
 

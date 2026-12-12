@@ -11,7 +11,7 @@ globalThis.localStorage = {
 
 const { extractJson, setKey } = await import('../js/api.js');
 const { filterFixes, applyVerdicts } = await import('../js/check.js');
-const { recall, review, dueWords, pickWord, streak, level, dayKey } = await import('../js/srs.js');
+const { recall, review, dueWords, pickWord, streak, level, dayKey, totals } = await import('../js/srs.js');
 const { mergeData, parseBackup, exportData } = await import('../js/store.js');
 const { parseList, listText } = await import('../js/deck.js');
 const { dealPrompt } = await import('../js/prompts.js');
@@ -77,20 +77,33 @@ test('levels', () => {
 
 const backup = extra => parseBackup(JSON.stringify({ app: 'shotef', ...extra }));
 
-test('merge keeps the newest word and does not double count sessions', () => {
-  const session = { id: 's1', at: 1.7e12, talked: 60, word: 'א' };
-  const mine = backup({ words: [{ id: 'a', he: 'פקק', S: 1, last: 5 }], sessions: [session], profile: { secs: 60, days: { [dayKey(session.at)]: 1 } } });
-  const theirs = backup({
-    words: [{ id: 'a', he: 'פקק', S: 9, last: 9 }, { id: 'b', he: 'פקק', S: 3, last: 1 }, { id: 'c', he: 'גלידה', S: 1, last: 1 }],
-    sessions: [session, { ...session, id: 's2', talked: 30 }],
-    profile: { secs: 90, days: { [dayKey(session.at)]: 2 } },
+test('merge keeps the newest word', () => {
+  const mine = backup({ words: [{ id: 'a', he: 'פקק', S: 1, last: 5 }] });
+  const theirs = backup({ words: [{ id: 'a', he: 'פקק', S: 9, last: 9 }, { id: 'b', he: 'פקק', S: 3, last: 1 }, { id: 'c', he: 'גלידה', S: 1, last: 1 }] });
+  assert.deepEqual(mergeData(mine, theirs).words.map(w => [w.he, w.S]), [['פקק', 9], ['גלידה', 1]]);
+});
+
+test('devices that drifted apart add up, however often they are merged', () => {
+  const device = (secs, day, word) => ({ secs, days: { [day]: 1 }, practiced: { [word]: 1 } });
+  const phone = backup({ profile: { devices: { phone: device(2400, '2026-12-01', 'גחמה') } } });
+  const laptop = backup({ profile: { devices: { laptop: device(1500, '2026-12-02', 'גחמה'), phone: device(600, '2026-12-01', 'גחמה') } } });
+  const once = mergeData(phone, laptop);
+  for (const merged of [once, mergeData(once, laptop), mergeData(laptop, phone)]) {
+    const { secs, days, practiced } = totals(merged.profile);
+    assert.equal(secs, 3900);
+    assert.deepEqual(days, { '2026-12-01': 1, '2026-12-02': 1 });
+    assert.equal(practiced.get('גחמה'), 2);
+  }
+});
+
+test('old backups keep their progress but lose the transcripts', () => {
+  const old = backup({
+    sessions: [{ id: 's1', word: 'גחמה', talked: 60, transcript: 'סוד' }, { id: 's2', word: 'גחמה', talked: 30 }],
+    flags: [{ id: 'f', transcript: 'סוד', fix: {} }], profile: { secs: 90, days: { '2026-12-01': 2 }, recent: ['גחמה'] },
   });
-  const merged = mergeData(mine, theirs);
-  assert.deepEqual(merged.words.map(w => [w.he, w.S]), [['פקק', 9], ['גלידה', 1]]);
-  assert.equal(merged.sessions.length, 2);
-  assert.equal(merged.profile.secs, 90);
-  assert.equal(merged.profile.days[dayKey(session.at)], 2);
-  assert.equal(mergeData(merged, theirs).profile.secs, 90);
+  const { secs, days, practiced } = totals(mergeData(old, old).profile);
+  assert.deepEqual([secs, days, practiced.get('גחמה'), old.profile.recent], [90, { '2026-12-01': 2 }, 2, ['גחמה']]);
+  assert.ok(!JSON.stringify(old).includes('סוד'));
 });
 
 test('backups reject foreign files and never contain the key', () => {
@@ -111,11 +124,12 @@ test('every deck word is unique and has a gloss and an example', async () => {
 
 test('practiced words wait until the rest of the deck had a turn', () => {
   const deck = Array.from({ length: 299 }, (_, i) => ({ he: `w${i}` }));
-  const db = { profile: { recent: [] }, words: [{ he: 'w0' }], sessions: [] };
+  const practiced = {};
+  const db = { profile: { recent: [], devices: { a: { secs: 0, days: {}, practiced } } }, words: [{ he: 'w0' }] };
   const play = () => {
     const { he } = pickWord(deck, db);
     db.profile.recent = [...db.profile.recent, he].slice(-80);
-    db.sessions.push({ word: he });
+    practiced[he] = (practiced[he] || 0) + 1;
     return he;
   };
   const firstPass = new Set(Array.from({ length: 298 }, play));
@@ -149,13 +163,14 @@ test('editing a list keeps examples and survives a round trip', () => {
 
 test('a short list rotates instead of repeating', () => {
   const deck = ['א', 'ב', 'ג', 'ד'].map(he => ({ he }));
-  const db = { profile: { recent: [] }, words: [], sessions: [] };
+  const practiced = {};
+  const db = { profile: { recent: [], devices: { a: { secs: 0, days: {}, practiced } } }, words: [] };
   let last;
   for (let i = 0; i < 40; i++) {
     const { he } = pickWord(deck, db);
     assert.notEqual(he, last);
     db.profile.recent.push(last = he);
-    if (i % 2) db.sessions.push({ word: he });
+    if (i % 2) practiced[he] = (practiced[he] || 0) + 1;
   }
   assert.equal(pickWord([{ he: 'א' }], db).he, 'א');
 });
