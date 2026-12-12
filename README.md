@@ -55,6 +55,8 @@ Then save any text as your key. `bad`, `broke`, `busy` and `garbled` trigger the
 
 To play with your own words, open **Words → Paste my words** in the app. Put one word per line, optionally followed by a meaning: `פדיחה - embarrassing moment`. Missing meanings and examples are filled in the first time a word is dealt. Progress belongs to the word, so editing the list doesn't reset it.
 
+`lists/rich.txt` is a ready-made list of richer, non-basic words.
+
 To add more words from a real frequency list, which needs OpenRouter credit:
 
 ```
