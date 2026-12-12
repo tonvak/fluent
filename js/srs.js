@@ -1,0 +1,54 @@
+const DAY = 864e5;
+export const DUE = 0.9;
+export const NEW_STABILITY = 0.5;
+
+export const recall = (word, now = Date.now()) =>
+  Math.pow(0.9, Math.max(0, now - word.last) / DAY / word.S);
+
+export function review(word, used, now = Date.now()) {
+  const r = recall(word, now);
+  if (used) {
+    word.S = Math.min(365, word.S * (1.6 + 1.4 * (1 - r) + 0.15 * Math.min(word.reps, 6)));
+    word.reps++;
+  } else {
+    word.S = Math.max(0.2, word.S * 0.5);
+  }
+  word.last = now;
+  return word;
+}
+
+export const dueWords = (words, count, now = Date.now()) => words
+  .map(word => ({ word, r: recall(word, now) }))
+  .filter(x => x.r < DUE)
+  .sort((a, b) => a.r - b.r)
+  .slice(0, count)
+  .map(x => x.word);
+
+export function dayKey(time = Date.now()) {
+  const d = new Date(time);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}
+
+export function streak(days, now = Date.now()) {
+  const day = new Date(now);
+  day.setHours(12, 0, 0, 0);
+  if (!days[dayKey(day)]) day.setDate(day.getDate() - 1);
+  let count = 0;
+  while (days[dayKey(day)] > 0) {
+    count++;
+    day.setDate(day.getDate() - 1);
+  }
+  return count;
+}
+
+const LEVELS = [
+  [0, 'First words'], [600, 'Warming up'], [3600, 'Getting going'], [3 * 3600, 'Talker'],
+  [10 * 3600, 'Chatterbox'], [25 * 3600, 'Smooth'], [60 * 3600, 'Fluent'], [100 * 3600, 'Native-ish'],
+];
+
+export function level(secs) {
+  const index = LEVELS.findLastIndex(([from]) => secs >= from);
+  const [from, name] = LEVELS[index];
+  const next = LEVELS[index + 1];
+  return { index, name, progress: next ? (secs - from) / (next[0] - from) : 1, next: next?.[1], secsLeft: next ? next[0] - secs : 0 };
+}

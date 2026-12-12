@@ -1,0 +1,99 @@
+import { chatJson } from './api.js';
+import { checkPrompt, verifyPrompt } from './prompts.js';
+import { strip, normalize } from './text.js';
+
+const MIN_CONFIDENCE = 0.7;
+const MAX_FIXES = 4;
+
+export function rejectReason(fix, transcript) {
+  if (!fix || !normalize(fix.said) || !normalize(fix.better)) return 'missing text';
+  if (!(Number(fix.confidence) >= MIN_CONFIDENCE)) return `confidence below ${MIN_CONFIDENCE}`;
+  if (!normalize(transcript).includes(normalize(fix.said))) return 'not in the transcript';
+  if (normalize(fix.said) === normalize(fix.better)) return 'same as the original';
+  return null;
+}
+
+const cleanFix = fix => ({
+  said: strip(fix.said),
+  better: strip(fix.better),
+  en: strip(fix.en),
+  why: strip(fix.why),
+  type: strip(fix.type) || 'other',
+  word: strip(fix.word) || strip(fix.better),
+  confidence: Number(fix.confidence),
+});
+
+export function filterFixes(fixes, transcript) {
+  const kept = [], dropped = [];
+  for (const fix of Array.isArray(fixes) ? fixes : []) {
+    const reason = rejectReason(fix, transcript);
+    if (reason) dropped.push({ ...fix, reason });
+    else kept.push(cleanFix(fix));
+  }
+  return { kept: kept.slice(0, MAX_FIXES), dropped };
+}
+
+export function applyVerdicts(fixes, results) {
+  const kept = [], dropped = [];
+  fixes.forEach((fix, id) => {
+    const verdict = (results || []).find(r => Number(r?.id) === id);
+    if (/^keep$/i.test(String(verdict?.verdict).trim())) kept.push(fix);
+    else dropped.push({ ...fix, reason: strip(verdict?.reason) || 'no verdict' });
+  });
+  return { kept, dropped };
+}
+
+// OpenRouter reserves credit for max_tokens up front, so a needlessly high cap
+// turns into a 402 on a nearly empty account. Scale it with the length of the round.
+const checkTokens = secs => Math.round(4500 + secs * 20);
+
+export async function checkRound({ card, secs, lifeline, audio, typed, settings, debug }) {
+  const raw = await chatJson({
+    model: settings.checkModel,
+    prompt: checkPrompt({ card, secs, lifeline, typed }),
+    audio,
+    maxTokens: checkTokens(secs),
+    timeout: 90000 + secs * 300,
+    valid: r => typed || typeof r.transcript === 'string',
+    log: debug.calls,
+  });
+
+  const transcript = strip(typed || raw.transcript);
+  const first = filterFixes(raw.fixes, transcript);
+  Object.assign(debug, { fixesRaw: raw.fixes, droppedByFilter: first.dropped, fixesFiltered: first.kept });
+
+  let fixes = first.kept, verified = 'off';
+  if (settings.verify && fixes.length) {
+    try {
+      const answer = await chatJson({
+        model: settings.verifyModel || settings.checkModel,
+        prompt: verifyPrompt({ transcript, fixes }),
+        maxTokens: 4000,
+        timeout: 60000,
+        valid: r => Array.isArray(r.results),
+        log: debug.calls,
+      });
+      const second = applyVerdicts(fixes, answer.results);
+      debug.droppedByVerify = second.dropped;
+      fixes = second.kept;
+      verified = 'yes';
+    } catch {
+      verified = 'failed';
+    }
+  }
+  Object.assign(debug, { verified, fixesShown: fixes });
+
+  const offered = [...card.helpers, ...card.review].map(w => w.he);
+  const used = (Array.isArray(raw.used) ? raw.used : []).map(strip);
+  return {
+    transcript,
+    fixes,
+    verified,
+    phrase: strip(raw.phrase?.he) ? { he: strip(raw.phrase.he), en: strip(raw.phrase.en) } : null,
+    used: offered.filter(he => used.includes(he)),
+    lifelineUsed: !!lifeline && raw.lifeline_used === true,
+    fluency: Math.max(1, Math.min(5, Math.round(Number(raw.fluency)) || 3)),
+    praise: strip(raw.praise),
+    tip: strip(raw.tip),
+  };
+}
