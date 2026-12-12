@@ -62,7 +62,7 @@ export async function checkRound({ card, secs, lifeline, audio, typed, settings,
   const first = filterFixes(raw.fixes, transcript);
   Object.assign(debug, { fixesRaw: raw.fixes, droppedByFilter: first.dropped, fixesFiltered: first.kept });
 
-  let fixes = first.kept, verified = 'off';
+  let fixes = first.kept, verified = settings.verify ? 'nothing to verify' : 'off';
   if (settings.verify && fixes.length) {
     try {
       const answer = await chatJson({

@@ -18,7 +18,7 @@ export function setKey(value) {
 const MESSAGES = {
   nokey: 'Add your OpenRouter key in Settings first.',
   auth: 'Key is wrong. Check it in Settings.',
-  credits: 'Out of credits. Top up on openrouter.ai or raise the key’s limit.',
+  credits: 'Out of credits. Add some on openrouter.ai, or raise the key’s limit. Checking a recording needs a balance of at least $0.50.',
   rate: 'Too many requests, wait a moment.',
   toolarge: 'That recording is too big to send. Try a shorter round.',
   offline: 'You seem to be offline. Try again when you’re connected.',
@@ -33,6 +33,7 @@ export class ApiError extends Error {
   constructor(kind, detail = '') {
     super(MESSAGES[kind] || MESSAGES.server);
     this.kind = kind;
+    this.friendly = true;
     this.detail = detail;
   }
 }

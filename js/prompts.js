@@ -19,9 +19,9 @@ Helper and review words they were offered: ${bonus || 'none'}
 Lifeline phrase they wanted to try: ${lifeline || 'none'}
 
 Return ONLY one JSON object with these fields:
-- "transcript": ${typed ? 'the typed text, unchanged.' : 'a faithful transcript of what was actually said, in Hebrew script without nikud. Keep their mistakes exactly as they said them; do not repair anything. Keep English words they fell back on in English letters. If there is no speech, use an empty string and no fixes.'}
+- "transcript": ${typed ? 'always an empty string, because the text is already known.' : 'a faithful transcript of what was actually said, in Hebrew script without nikud. Keep their mistakes exactly as they said them; do not repair anything. Keep English words they fell back on in English letters. If there is no speech, use an empty string and no fixes.'}
 - "fixes": up to 4 fixes, most useful first, and only ones a native speaker would clearly make. Zero fixes is a perfectly good answer.
-- "phrase": {"he","en"}: one reusable everyday building block of 2-5 words that helps them keep talking, chosen for a spot where they hesitated, repeated themselves or switched to English.
+- "phrase": {"he","en"}: one everyday connector or opener of 2-5 words that works in any story and buys time to think, such as "מה שקרה זה ש" or "בקיצור, מה שאני אומר". Choose one that fits a spot where they hesitated, repeated themselves or switched to English. Not a noun from this story, not a repeat of a fix, not something they already said.
 - "used": the helper and review words they really used in any form, written exactly as listed above.
 - "lifeline_used": true or false.
 - "fluency": 1-5, for flow and ease, not for grammar.
@@ -33,7 +33,7 @@ Rules for fixes:
 - ${typed ? 'Ignore punctuation and typing slips.' : 'If a part of the audio is unclear, skip it rather than guess. Do not turn a possible mishearing into a fix.'}
 - The speaker can be of any gender. Never correct the gender they use for themselves.
 - Each fix is {"said","better","en","why","type","word","confidence"}:
-  "said": an EXACT substring of your transcript, 1-5 words.
+  "said": an EXACT substring of ${typed ? 'the typed text' : 'your transcript'}, 1-5 words.
   "better": what a native would say there, 1-5 words, different from "said".
   "en": short English gloss of "better".
   "why": at most 8 English words, e.g. "חלון is masculine".

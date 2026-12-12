@@ -1,0 +1,429 @@
+import { chatJson, hasKey } from './api.js';
+import { Recorder, toWav, toBase64, micHelp, micSupported } from './audio.js';
+import { checkRound } from './check.js';
+import { dealPrompt } from './prompts.js';
+import { db, settings, setSetting, persist, findWord, markDealt, addSession, removeItem } from './store.js';
+import { dueWords, review, level } from './srs.js';
+import { prefetch, stopSpeaking, playUrl } from './tts.js';
+import { strip, uid } from './text.js';
+import { newDebug } from './debug.js';
+import { fixPair, transcriptBlock } from './views.js';
+import { $, esc, clock, duration, speaker, hebrew, saveButton, flagButton, toast, confetti, restartAnimation } from './ui.js';
+
+const MAX_SECS = 600;
+const MIN_KEEP_SECS = 3;
+const RING = 282.7;
+const CARD_KEY = 'shotef.card';
+const LIFE_KEY = 'shotef.life';
+
+let deck, card, round, take, starting = false, onProgress = () => {};
+
+const readCard = () => { try { return JSON.parse(localStorage.getItem(CARD_KEY)); } catch { return null; } };
+const saveCard = () => localStorage.setItem(CARD_KEY, JSON.stringify(card));
+const lifeline = () => db.phrases.find(p => p.id === localStorage.getItem(LIFE_KEY));
+const showError = message => { $('err').textContent = message || ''; };
+
+function showFace(name) {
+  for (const face of ['faceEmpty', 'faceWord', 'faceRun']) $(face).hidden = face !== name;
+}
+
+function showResult(html) {
+  $('result').hidden = !html;
+  $('result').innerHTML = html || '';
+}
+
+async function loadDeck() {
+  if (!deck) {
+    const res = await fetch('data/words.json');
+    if (!res.ok) throw new Error('Couldn’t load the word deck.');
+    deck = await res.json();
+  }
+  return deck;
+}
+
+function pickWord(words) {
+  const recent = new Set(db.profile.recent);
+  const fresh = words.filter(w => !recent.has(w.he) && !findWord(w.he));
+  const pool = fresh.length ? fresh : words;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+async function deal() {
+  showError();
+  showResult();
+  dropTake();
+  let word;
+  try {
+    word = pickWord(await loadDeck());
+  } catch {
+    showError('Couldn’t load the word deck. Check your connection and try again.');
+    return;
+  }
+  const dealt = card = {
+    he: word.he, en: word.en, helpers: [], spark: '', loading: hasKey(),
+    review: dueWords(db.words, 3).map(({ id, he, en }) => ({ id, he, en })),
+  };
+  markDealt(card.he).catch(e => toast(e.message));
+  saveCard();
+  renderCard();
+  restartAnimation($('card'), 'deal');
+  if (!dealt.loading) return;
+
+  try {
+    const r = await chatJson({
+      model: settings.dealModel, prompt: dealPrompt(dealt), maxTokens: 1500, fast: true,
+      valid: x => Array.isArray(x.helpers),
+    });
+    dealt.helpers = r.helpers
+      .map(h => ({ he: strip(h?.he), en: strip(h?.en) }))
+      .filter(h => h.he && h.he !== dealt.he)
+      .slice(0, 2);
+    dealt.spark = strip(r.spark);
+    prefetch([dealt.he, dealt.spark, ...dealt.helpers.map(h => h.he)]);
+  } catch (e) {
+    if (card === dealt) showError(`No helper words this time. ${e.message}`);
+  }
+  dealt.loading = false;
+  if (card !== dealt) return;
+  saveCard();
+  renderCard();
+}
+
+const chip = (word, isReview, hit) => `<div class="chip${isReview ? ' rev' : ''}${hit ? ' hit' : ''}">${hebrew(word.he, 'b')}<small>${esc(word.en)}</small>${speaker(word.he)}${isReview ? '' : saveButton('word', word)}</div>`;
+
+function renderCard(used = []) {
+  if (round) return;
+  if (!card) {
+    showFace('faceEmpty');
+    return;
+  }
+  showFace('faceWord');
+  if ($('word').textContent !== card.he) hideMeaning();
+  $('word').textContent = card.he;
+  $('word').dataset.say = card.he;
+  $('word').classList.toggle('long', card.he.length > 8);
+  $('saveWord').innerHTML = saveButton('word', card);
+  $('sayWord').innerHTML = speaker(card.he);
+  $('spark').classList.toggle('waiting', !!card.loading);
+  $('spark').innerHTML = card.loading ? '<span class="spin"></span>Finding helper words…'
+    : card.spark ? hebrew(card.spark) + speaker(card.spark) : '';
+  $('chips').innerHTML = card.helpers.map(w => chip(w, false, used.includes(w.he))).join('')
+    + card.review.map(w => chip(w, true, used.includes(w.he))).join('');
+  $('setup').hidden = false;
+}
+
+function hideMeaning() {
+  $('mean').textContent = 'Show meaning';
+  $('mean').dataset.open = '';
+}
+
+function renderDurations() {
+  const hardcore = settings.duration === 300;
+  for (const b of $('durations').children) b.setAttribute('aria-pressed', Number(b.dataset.s) === settings.duration);
+  $('hcNote').hidden = !hardcore;
+  $('go').classList.toggle('hc', hardcore);
+  $('goLabel').textContent = hardcore ? 'Go hardcore' : 'Start talking';
+}
+
+export function renderLifelines() {
+  const chosen = lifeline()?.id;
+  $('lifelines').hidden = !db.phrases.length;
+  $('rail').innerHTML = [...db.phrases].reverse().map(p => `<button data-life="${esc(p.id)}" aria-pressed="${p.id === chosen}"><b class="he" lang="he">${esc(p.he)}</b><small>${esc(p.en)}</small></button>`).join('');
+}
+
+function setMeter(value) {
+  [...$('meter').children].forEach((bar, i) => {
+    const weight = 1 - Math.abs(i - 3) * 0.2;
+    bar.style.transform = `scaleY(${Math.max(0.12, Math.min(1, value * weight * 1.4))})`;
+  });
+}
+
+async function startRound(typed) {
+  if (!card || round || starting) return;
+  showError();
+  stopSpeaking();
+  let recorder;
+  if (!typed) {
+    if (!micSupported()) {
+      showError(window.isSecureContext ? 'This browser can’t record audio. Type instead.' : micHelp());
+      return;
+    }
+    starting = true;
+    $('go').disabled = true;
+    recorder = new Recorder();
+    try {
+      await recorder.start({
+        onLevel: setMeter,
+        onSilence: silent => { $('micState').textContent = silent ? 'I can’t hear you. Is the mic covered?' : ''; },
+        onInterrupted: () => endRound('lost'),
+      });
+    } catch (e) {
+      showError(micHelp(e));
+      return;
+    } finally {
+      starting = false;
+      $('go').disabled = false;
+    }
+  }
+  dropTake();
+  showResult();
+  const life = lifeline();
+  round = { typed, recorder, life, secs: settings.duration, startedAt: Date.now() };
+  $('runWord').textContent = card.he;
+  $('runLife').hidden = !life;
+  $('runLife').textContent = life?.he || '';
+  $('meter').hidden = typed;
+  $('typed').hidden = !typed;
+  $('typed').value = '';
+  $('micState').textContent = '';
+  $('doneBtn').hidden = true;
+  $('stopBtn').hidden = false;
+  $('timer').classList.remove('over', 'end');
+  $('setup').hidden = true;
+  $('nav').classList.add('locked');
+  setMeter(0);
+  showFace('faceRun');
+  restartAnimation($('card'), 'deal');
+  if (typed) $('typed').focus();
+  round.timer = setInterval(tick, 200);
+  tick();
+  if (document.hidden && !typed) endRound('left');
+}
+
+const elapsed = () => (Date.now() - round.startedAt) / 1000;
+
+function tick() {
+  const spent = elapsed();
+  if (spent >= MAX_SECS) {
+    endRound('cap');
+    return;
+  }
+  const left = round.secs - spent;
+  if (left > 0) {
+    $('clock').textContent = clock(Math.ceil(left));
+    $('ring').style.strokeDashoffset = RING * (1 - left / round.secs);
+    $('timer').classList.toggle('end', left <= 10);
+    $('clockSub').textContent = '';
+    return;
+  }
+  $('timer').classList.remove('end');
+  $('timer').classList.add('over');
+  $('ring').style.strokeDashoffset = 0;
+  $('clock').textContent = `+${clock(-left)}`;
+  $('clockSub').textContent = 'finish your thought';
+  $('doneBtn').hidden = false;
+  $('stopBtn').hidden = true;
+}
+
+function dropTake() {
+  if (take?.url) URL.revokeObjectURL(take.url);
+  take = null;
+}
+
+async function endRound(reason) {
+  if (!round) return;
+  const ended = round;
+  const secs = Math.min(MAX_SECS, Math.max(1, Math.round(elapsed())));
+  clearInterval(ended.timer);
+  round = null;
+  $('nav').classList.remove('locked');
+  const mine = take = { card, secs, life: ended.life, dur: ended.secs };
+  renderCard();
+  $('setup').hidden = true;
+
+  if (ended.typed) {
+    take.typed = strip($('typed').value);
+    if (!take.typed) {
+      discard();
+      showError('Nothing was typed, so there’s nothing to check.');
+      return;
+    }
+  } else {
+    showResult('<p class="center"><span class="spin"></span>Saving your recording…</p>');
+    const blob = await ended.recorder.stop();
+    if (take !== mine) return;
+    Object.assign(take, { blob, url: URL.createObjectURL(blob) });
+    if (!blob.size) {
+      discard();
+      showError('Nothing was recorded. Try again.');
+      return;
+    }
+  }
+  if (secs < MIN_KEEP_SECS) {
+    discard();
+    return;
+  }
+  if (reason === 'left') askAboutTake(`You left the app, so the round stopped at ${clock(secs)}. Your recording is safe.`);
+  else if (reason === 'lost') askAboutTake(`The mic was interrupted at ${clock(secs)}. Your recording up to there is safe.`);
+  else if (ended.recorder?.heardNothing) askAboutTake('That recording sounds silent. Listen to it before checking.');
+  else check();
+}
+
+const playButton = () => take?.url ? '<button class="btn ghost" data-act="listen">▶ Play my recording</button>' : '';
+
+function askAboutTake(message) {
+  showResult(`<p class="center">${esc(message)}</p><div class="row actions"><button class="btn" data-act="check">Check it</button>${playButton()}<button class="btn ghost" data-act="discard">Throw it away</button></div>`);
+}
+
+function discard() {
+  dropTake();
+  showResult();
+  $('setup').hidden = !card;
+}
+
+async function check() {
+  if (!take || take.checking) return;
+  const mine = take;
+  mine.checking = true;
+  showError();
+  showResult(`<p class="center"><span class="spin"></span>${mine.typed ? 'Reading' : 'Listening back'}…</p>`);
+  const debug = newDebug({
+    word: mine.card.he, secs: mine.secs, typed: !!mine.typed,
+    models: { check: settings.checkModel, verify: settings.verify ? settings.verifyModel || settings.checkModel : 'off' },
+  });
+  try {
+    let audio;
+    if (!mine.typed) {
+      const wav = await toWav(mine.blob).catch(() => { throw new Error('This browser couldn’t read the recording back. You can still listen to it.'); });
+      debug.audio = { format: 'wav 16 kHz mono 16-bit', seconds: wav.seconds, bytes: wav.blob.size, recordedAs: wav.sourceType, recordedBytes: wav.sourceBytes };
+      audio = { data: await toBase64(wav.blob), format: 'wav' };
+    }
+    const result = await checkRound({ card: mine.card, secs: mine.secs, lifeline: mine.life?.he, audio, typed: mine.typed, settings, debug });
+    if (take !== mine) return;
+    if (!result.transcript) askAboutTake('I couldn’t make out any speech in that recording.');
+    else await finish(mine, result);
+  } catch (e) {
+    debug.error = e.detail || e.message;
+    if (take !== mine) return;
+    showResult(`<p class="center">${esc(e.message)}</p><div class="row actions"><button class="btn" data-act="check">Try again</button>${playButton()}<button class="btn ghost" data-act="skip">Save without checking</button></div>`);
+  } finally {
+    mine.checking = false;
+  }
+}
+
+function reviewWords({ card: played }, result) {
+  const missed = new Set(result.fixes.map(f => f.word));
+  const now = Date.now();
+  for (const word of db.words) {
+    const wasReview = played.review.some(w => w.id === word.id);
+    const wasUsed = result.used.includes(word.he);
+    if (missed.has(word.he)) review(word, false, now);
+    else if (wasReview || wasUsed) review(word, wasUsed, now);
+  }
+}
+
+async function finish(done, result) {
+  const before = level(db.profile.secs).index;
+  if (result) reviewWords(done, result);
+  if (result?.lifelineUsed) done.life.uses++;
+  const session = {
+    id: uid(), at: Date.now(), word: done.card.he, wordEn: done.card.en, dur: done.dur, talked: done.secs,
+    ...(settings.keepTranscripts && result && { transcript: result.transcript }),
+    fixes: result?.fixes || [], phrase: result?.phrase || null, fluency: result?.fluency || 0,
+  };
+  try {
+    await addSession(session);
+    await persist('words', 'phrases');
+  } catch (e) { toast(e.message); }
+
+  const now = level(db.profile.secs);
+  const levelUp = now.index > before;
+  if (levelUp) confetti();
+  restartAnimation($('streakBox'), 'bump');
+  onProgress();
+  if (result) renderResult(done, result, levelUp && now.name);
+  else {
+    discard();
+    toast(`Saved ${duration(done.secs)} of talking`);
+  }
+  renderCard(result?.used);
+}
+
+const VERIFY_NOTE = { failed: '<p class="note">The double-check didn’t run this time, so treat these with care.</p>' };
+
+function renderResult(done, r, newLevel) {
+  done.result = r;
+  showResult(`
+    <div class="scoreline"><b>${duration(done.secs)}</b><span>${done.typed ? 'written' : 'talked'}${r.lifelineUsed ? ' · lifeline used' : ''}${newLevel ? ` · new level: ${esc(newLevel)}` : ''}</span>
+      <span class="stars" role="img" aria-label="Fluency ${r.fluency} out of 5">${'★'.repeat(r.fluency)}${'☆'.repeat(5 - r.fluency)}</span></div>
+    ${r.praise ? `<p class="praise">${esc(r.praise)}</p>` : ''}
+    ${r.tip ? `<div class="tip"><b>Next time</b>${esc(r.tip)}</div>` : ''}
+    ${r.fixes.length ? `<h3>Small fixes · tap + to remember</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
+      <div class="fix"><div class="body">${fixPair(f)}<div class="why">${esc(f.why)}</div></div>${flagButton(i)}${speaker(f.better)}${saveButton('word', { he: f.word, en: f.en })}</div>`).join('')}</div>`
+      : '<h3>No fixes. Clean!</h3>'}
+    ${r.phrase ? `<h3>Lifeline · a phrase that keeps you talking</h3><div class="phrase"><div class="body">${hebrew(r.phrase.he, 'b')}<div class="why">${esc(r.phrase.en)}</div></div>${speaker(r.phrase.he)}${saveButton('phrase', r.phrase)}</div>` : ''}
+    <h3></h3><details class="fold"><summary>Transcript</summary>${transcriptBlock(r.transcript)}</details>
+    <div class="row actions">${playButton()}</div>
+    <div class="row actions"><button class="btn" data-act="again">Same word again</button><button class="btn ghost" data-act="next">Next word</button></div>`);
+  $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+async function toggleFlag(button) {
+  const { card: played, result } = take;
+  const fix = result.fixes[Number(button.dataset.flag)];
+  const existing = db.flags.find(f => f.id === button.dataset.flagId);
+  try {
+    if (existing) await removeItem('flags', existing.id);
+    else {
+      const flag = { id: uid(), at: Date.now(), word: played.he, transcript: result.transcript, fix, models: { check: settings.checkModel, verify: result.verified } };
+      db.flags.push(flag);
+      button.dataset.flagId = flag.id;
+      await persist('flags');
+    }
+    button.setAttribute('aria-pressed', !existing);
+    toast(existing ? 'Flag removed' : 'Flagged. You can find it in Settings.');
+  } catch (e) { toast(e.message); }
+}
+
+const ACTIONS = {
+  listen: () => playUrl(take.url).catch(() => toast('Couldn’t play the recording.')),
+  check,
+  discard,
+  skip: () => finish(take, null),
+  again: () => { scrollTo({ top: 0 }); startRound(!!take?.typed); },
+  next: () => { scrollTo({ top: 0 }); deal(); },
+};
+
+export function initPlay(progressChanged) {
+  onProgress = progressChanged;
+  card = readCard();
+  if (card) card.loading = false;
+  $('dealBtn').onclick = deal;
+  $('newWord').onclick = () => { if (!take?.checking) deal(); };
+  $('mean').onclick = () => {
+    const open = !$('mean').dataset.open;
+    $('mean').dataset.open = open ? '1' : '';
+    $('mean').textContent = open ? card.en : 'Show meaning';
+  };
+  $('durations').onclick = e => {
+    const button = e.target.closest('[data-s]');
+    if (!button) return;
+    setSetting('duration', Number(button.dataset.s));
+    renderDurations();
+  };
+  $('rail').onclick = e => {
+    const id = e.target.closest('[data-life]')?.dataset.life;
+    if (!id) return;
+    if (lifeline()?.id === id) localStorage.removeItem(LIFE_KEY);
+    else localStorage.setItem(LIFE_KEY, id);
+    renderLifelines();
+  };
+  $('go').onclick = () => startRound(false);
+  $('typeBtn').onclick = () => startRound(true);
+  $('doneBtn').onclick = () => endRound('done');
+  $('stopBtn').onclick = () => endRound('early');
+  $('result').onclick = e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    const flag = e.target.closest('[data-flag]');
+    if (act) ACTIONS[act]();
+    else if (flag) toggleFlag(flag);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && round && !round.typed) endRound('left');
+  });
+  addEventListener('beforeunload', e => { if (round || take?.checking) e.preventDefault(); });
+  renderDurations();
+  renderLifelines();
+  renderCard();
+  loadDeck().catch(() => {});
+}

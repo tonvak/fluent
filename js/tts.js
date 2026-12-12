@@ -52,7 +52,7 @@ window.speechSynthesis?.getVoices();
 
 function sayOnDevice(text, cause) {
   const voice = hebrewVoice();
-  if (!voice) throw new Error(cause?.kind && cause.kind !== 'nokey' ? `${cause.message} No Hebrew voice available on this device either.` : 'No Hebrew voice available');
+  if (!voice) throw Object.assign(new Error([cause?.message, 'No Hebrew voice available on this device.'].filter(Boolean).join(' ')), { friendly: true });
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
