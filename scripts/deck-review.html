@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shotef deck review</title>
+<link rel="stylesheet" href="../css/app.css">
+<style>
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; background: var(--bg); }
+  .bar input { flex: 1 1 160px; }
+  .bar select { width: auto; }
+  .item.gone { opacity: .35; }
+  .item.gone b { text-decoration: line-through; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>Deck review</h2>
+  <p class="note">Delete words you don’t want, then export and replace <code>data/words.json</code>. Deletions are remembered in this browser until you export.</p>
+  <div class="bar">
+    <input id="search" placeholder="Search Hebrew or English" aria-label="Search">
+    <select id="pos" aria-label="Part of speech"><option value="">All types</option><option>noun</option><option>verb</option><option>adj</option><option>expr</option></select>
+    <select id="level" aria-label="Level"><option value="">All levels</option><option>B1</option><option>B2</option><option>C1</option></select>
+    <button class="btn" id="export">Export</button>
+  </div>
+  <p class="note" id="count"></p>
+  <div class="list" id="list"></div>
+</div>
+<script type="module">
+  const $ = id => document.getElementById(id);
+  const STORE = 'shotef-deck-review.removed';
+  const deck = await (await fetch('../data/words.json')).json();
+  const removed = new Set(JSON.parse(localStorage.getItem(STORE) || '[]'));
+
+  const rows = deck.map(word => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const body = Object.assign(document.createElement('div'), { className: 'body' });
+    const he = Object.assign(document.createElement('b'), { className: 'he', lang: 'he', textContent: word.he });
+    const en = Object.assign(document.createElement('div'), { className: 'why', textContent: `${word.en} · ${word.pos} · ${word.level}` });
+    const button = Object.assign(document.createElement('button'), { className: 'btn ghost' });
+    const paint = () => {
+      const gone = removed.has(word.he);
+      row.classList.toggle('gone', gone);
+      button.textContent = gone ? 'Undo' : 'Delete';
+    };
+    button.onclick = () => {
+      if (!removed.delete(word.he)) removed.add(word.he);
+      localStorage.setItem(STORE, JSON.stringify([...removed]));
+      paint();
+      showCount();
+    };
+    body.append(he, en);
+    row.append(body, button);
+    paint();
+    return { word, row };
+  });
+  $('list').append(...rows.map(r => r.row));
+
+  function showCount() {
+    $('count').textContent = `${deck.length - deck.filter(w => removed.has(w.he)).length} of ${deck.length} words kept`;
+  }
+  function filter() {
+    const text = $('search').value.trim().toLowerCase();
+    for (const { word, row } of rows) {
+      row.hidden = !((!text || word.he.includes(text) || word.en.toLowerCase().includes(text))
+        && (!$('pos').value || word.pos === $('pos').value) && (!$('level').value || word.level === $('level').value));
+    }
+  }
+  $('search').oninput = $('pos').onchange = $('level').onchange = filter;
+  $('export').onclick = () => {
+    const kept = deck.filter(w => !removed.has(w.he));
+    const url = URL.createObjectURL(new Blob([`[\n${kept.map(w => JSON.stringify(w)).join(',\n')}\n]\n`], { type: 'application/json' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'words.json' }).click();
+    localStorage.removeItem(STORE);
+  };
+  showCount();
+</script>
+</body>
+</html>
