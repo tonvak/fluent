@@ -14,7 +14,7 @@ Shotef is for people who understand everyday Hebrew but freeze when they have to
 
 ## How a round works
 
-1. **Deal a word.** You get an example sentence, a question to get you going and two helper words.
+1. **Deal a word.** You get an example sentence. Tap **Get helper words** if you also want a question to get you going and two useful words.
 2. **Talk** for 30 seconds, 1, 3 or 5 minutes. You can finish your thought after the timer ends, up to 10 minutes. You can also type.
 3. **Press Analyze.** Nothing is sent before that. You get back:
    - the text of what you said
@@ -43,7 +43,7 @@ Open **Words → Paste my words** and put one word or phrase on each line. A mea
 לפרגן - to be generous with praise - קשה לו לפרגן.
 ```
 
-Missing meanings and examples are filled in the first time a word is dealt. You can edit the list at any time without losing progress, and play from the built-in deck, your list or both.
+If a word has no meaning or example, tap **Get the meaning and helper words** when it comes up. You can edit the list at any time without losing progress, and play from the built-in deck, your list or both.
 
 To get started, paste [`lists/rich.txt`](lists/rich.txt), a list of richer, less basic words.
 
@@ -51,6 +51,7 @@ The built-in deck and this list were written by AI and haven't been reviewed by 
 
 ## Privacy
 
+- The AI is only used when you tap something: Analyze, a speaker, Get helper words, or a test in Settings.
 - Your key, words and progress stay in your browser. Backups never include the key.
 - Recordings and typed answers go to OpenRouter and the model provider only when you press Analyze. The app doesn't store them, or the text of what you said.
 - There are no analytics. The only outside services are OpenRouter and Google Fonts.

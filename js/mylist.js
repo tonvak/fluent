@@ -34,7 +34,7 @@ function editList() {
     <h2>My words</h2>
     <p>One word or phrase per line. Add a meaning after a dash if you want, like this:</p>
     <p class="he center" lang="he" dir="rtl">פדיחה - embarrassing moment</p>
-    <p>Anything missing is filled in when the word is dealt.</p>
+    <p>For anything missing, tap “Get the meaning and helper words” when the word comes up.</p>
     <textarea class="he wordlist" lang="he" dir="rtl" spellcheck="false" autocapitalize="off" aria-label="My words"></textarea>
     <p class="note" id="listStatus" role="status"></p>
     <p class="note">Editing or removing a word never resets its progress.</p>

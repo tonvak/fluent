@@ -1,4 +1,4 @@
-import { chatJson, hasKey } from './api.js';
+import { chatJson } from './api.js';
 import { Recorder, toWav, toBase64, micHelp, micSupported } from './audio.js';
 import { checkRound } from './check.js';
 import { activeDeck, loadBuiltIn } from './deck.js';
@@ -45,16 +45,22 @@ async function deal() {
     showError('Couldn’t load the word deck. Check your connection and try again.');
     return;
   }
-  const dealt = card = {
-    he: word.he, en: word.en, ex: word.ex || '', helpers: [], spark: '', loading: hasKey(),
+  card = {
+    he: word.he, en: word.en, ex: word.ex || '', helpers: [], spark: '',
     review: dueWords(db.words, 3).map(({ id, he, en }) => ({ id, he, en })),
   };
   markDealt(card.he).catch(e => toast(e.message));
   saveCard();
   renderCard();
   restartAnimation($('card'), 'deal');
-  if (!dealt.loading) return;
+}
 
+async function getHelp() {
+  const dealt = card;
+  if (!dealt || dealt.loading) return;
+  showError();
+  dealt.loading = true;
+  renderCard();
   try {
     const r = await chatJson({
       model: settings.dealModel, prompt: dealPrompt(dealt), maxTokens: 1500, fast: true,
@@ -98,7 +104,9 @@ function renderCard(used = []) {
   $('example').innerHTML = card.ex ? hebrew(card.ex) + speaker(card.ex) : '';
   $('spark').classList.toggle('waiting', !!card.loading);
   $('spark').innerHTML = card.loading ? '<span class="spin"></span>Finding helper words…'
-    : card.spark ? hebrew(card.spark) + speaker(card.spark) : '';
+    : card.spark ? hebrew(card.spark) + speaker(card.spark)
+    : card.helpers.length ? ''
+    : `<button class="link" data-act="help">${card.en ? 'Get helper words' : 'Get the meaning and helper words'}</button>`;
   $('chips').innerHTML = card.helpers.map(w => chip(w, false, used.includes(w.he))).join('')
     + card.review.map(w => chip(w, true, used.includes(w.he))).join('');
   $('setup').hidden = false;
@@ -387,6 +395,7 @@ export function initPlay(progressChanged) {
   $('dealBtn').onclick = deal;
   $('newWord').onclick = () => { if (!take?.checking) deal(); };
   $('mean').onclick = () => showMeaning(!$('mean').dataset.open);
+  $('spark').onclick = e => { if (e.target.closest('[data-act=help]')) getHelp(); };
   $('durations').onclick = e => {
     const button = e.target.closest('[data-s]');
     if (!button) return;

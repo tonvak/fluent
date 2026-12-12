@@ -1,6 +1,5 @@
-import { getKey, setKey, testKey } from './api.js';
+import { getKey, setKey, keyInfo } from './api.js';
 import { Recorder, toWav, micHelp, micSupported } from './audio.js';
-import { settings } from './store.js';
 import { openDialog } from './ui.js';
 
 const DONE_KEY = 'shotef.onboarded';
@@ -47,7 +46,7 @@ function keyStep() {
     status.textContent = 'Testing the key…';
     tested = value;
     try {
-      await testKey(settings.dealModel);
+      await keyInfo();
       micStep();
     } catch (e) {
       status.className = 'status bad';
