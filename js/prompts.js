@@ -16,19 +16,38 @@ Only use words a native Israeli would use in casual conversation. If unsure abou
 Return ONLY JSON: {"helpers":[{"he":"","en":""},{"he":"","en":""}],"spark":""${missing.map(([name]) => `,${name}:""`).join('')}}`;
 }
 
-export function checkPrompt({ card, secs, lifeline, typed }) {
+export const listenPrompt = () => `You are a forensic transcriber for a study of how learners speak Hebrew. Their mistakes are the data. A transcript that quietly repairs a mistake ruins the study.
+
+Write down the sounds you hear, not what the speaker meant to say.
+- Keep every wrong gender, wrong verb form, wrong preposition, missing word and wrong ending. If they say "אחותי הלך", write "אחותי הלך", never "אחותי הלכה".
+- Keep repeated words, restarts and fillers such as "אה" and "כאילו". Write "..." for a pause of two seconds or more.
+- If they say a word that doesn't exist, spell it the way it sounds.
+- Write English words in English letters. Do not translate them.
+- Hebrew script, no nikud, normal punctuation.
+- If a part is unclear, write what it sounds most like. Never add words that weren't said.
+
+Then listen a second time, only to the word endings, the verb forms and the small words, and compare them with your transcript.
+
+Return ONLY JSON: {"transcript":"","slips":[{"heard":"","correct":""}],"fluency":3}
+- "transcript": the transcript. An empty string if there is no speech.
+- "slips": every place where you clearly heard something a native speaker would not say. "heard" is 1-5 words exactly as they sounded, "correct" is the standard form. Only what you really heard, never a guess. Use an empty list if there are none.
+- "fluency": 1-5, for flow and ease, not for grammar.`;
+
+export function checkPrompt({ card, secs, lifeline, transcript, slips = [], typed }) {
   const bonus = [...card.helpers, ...card.review].map(w => w.he).join(', ');
   return `You are a careful Hebrew speaking coach. The speaker understands everyday spoken Israeli Hebrew well, and their goal is fluent everyday speaking. They just ${typed ? 'wrote' : 'talked'} for about ${secs} seconds about the word ${named(card)}. Where they got stuck they may have fallen back to English words.
 
-${typed ? `They typed their answer instead of recording it. This is the transcript:
-"""${typed}"""` : 'The recording is attached. First listen to all of it, then answer.'}
-
+${typed ? 'This is what they typed:' : 'This is a word-for-word transcript of what they said, with their mistakes left in. "..." marks a long pause:'}
+"""${transcript}"""
+${slips.length ? `
+The transcriber clearly heard these, so look at each one first. Leave out any that is normal spoken Hebrew:
+${slips.map(s => `- said "${s.heard}", standard form "${s.correct}"`).join('\n')}
+` : ''}
 Helper and review words they were offered: ${bonus || 'none'}
 Lifeline phrase they wanted to try: ${lifeline || 'none'}
 
 Return ONLY one JSON object with these fields:
-- "transcript": ${typed ? 'always an empty string, because the text is already known.' : 'a faithful transcript of what was actually said, in Hebrew script without nikud. Keep their mistakes exactly as they said them; do not repair anything. Keep English words they fell back on in English letters. If there is no speech, use an empty string and no fixes.'}
-- "answers": help with words they were missing, up to 3. Go through the transcript looking for every place where they ask how to say something, doubt a word, describe a word they can't find, or fall back to English, and answer each one. Empty list only if there is no such place. Each is {"asked","he","en","example","note"}:
+- "answers": help with words they were missing, up to 3. Go through the transcript looking for every place where they ask how to say something, doubt a word, describe a word they can't find, or fall back to English, and answer each one. Also look for misunderstandings: if they say they don't know what "${card.he}" or another word means, guess its meaning wrong, or use it in a sense it doesn't have, put that first, with "he" as that word, "en" as its real meaning, and "note" as what they seem to have thought and what it really means. A playful or loose use is not a misunderstanding. Empty list only if there is nothing to answer. Each is {"asked","he","en","example","note"}:
   "asked": what they were looking for, at most 8 English words.
   "he": the word or phrase an Israeli would really use there, 1-4 words, in dictionary form.
   "en": its meaning in English, 1-5 words.
@@ -46,16 +65,16 @@ Return ONLY one JSON object with these fields:
 
 Rules for fixes:
 - A fix is only for something a native speaker would call wrong. Style, valid alternatives and normal spoken grammar belong in "upgrades" or nowhere. Never rewrite whole sentences.
-- ${typed ? 'Ignore punctuation and typing slips.' : 'If a part of the audio is unclear, skip it rather than guess. Do not turn a possible mishearing into a fix.'}
+- ${typed ? 'Ignore punctuation and typing slips.' : 'Ignore punctuation, spelling, fillers and restarts. Only correct what can be heard when it is said aloud.'}
 - The speaker can be of any gender. Never correct the gender they use for themselves.
 - Each fix is {"said","better","en","why","type","word","confidence"}:
-  "said": an EXACT substring of ${typed ? 'the typed text' : 'your transcript'}, 1-5 words.
+  "said": an EXACT substring of the text above, 1-5 words.
   "better": what a native would say there, 1-5 words, different from "said".
   "en": short English gloss of "better".
   "why": at most 8 English words, e.g. "חלון is masculine".
   "type": one of gender, conjugation, wrong_word, unnatural, english_fallback, preposition, other.
   "word": the one Hebrew word worth remembering, in dictionary form.
-  "confidence": 0 to 1, how sure you are that the original is wrong and that you heard it correctly.
+  "confidence": 0 to 1, how sure you are that the original is wrong.
 
 Never use nikud anywhere.`;
 }

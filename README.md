@@ -17,8 +17,8 @@ Shotef is for people who understand everyday Hebrew but freeze when they have to
 1. **Deal a word.** You get an example sentence. Tap **Get helper words** if you also want a question to get you going and two useful words.
 2. **Talk** for 30 seconds, 1, 3 or 5 minutes. You can finish your thought after the timer ends, up to 10 minutes. You can also type.
 3. **Press Analyze.** Nothing is sent before that. You get back:
-   - the text of what you said
-   - **the word you were looking for**, if you asked "איך אומרים…" or switched to English
+   - the text of what you said, mistakes included. If the AI tidied it up, fix the text and analyze again
+   - **answers to your questions**, if you asked "איך אומרים…", switched to English or misunderstood a word
    - **mistakes**, checked a second time to weed out wrong corrections
    - **better ways to say it**, even where you weren't wrong
    - a **lifeline**, a phrase that buys you time to think

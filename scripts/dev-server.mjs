@@ -13,8 +13,12 @@ const TYPES = {
 };
 const ERRORS = { bad: [401, 'User not found.'], broke: [402, 'Add credits.'], busy: [429, 'Slow down.'] };
 
+const LISTEN = {
+  transcript: 'אתמול הלכתי לסופר וראיתי את השכנה שלי. היא עמדה ליד הקופה עם עגלה מלא בגלידה. היא אמרה שיש לה birthday party של הילד.',
+  slips: [{ heard: 'היא עמד', correct: 'היא עמדה' }, { heard: 'עגלה מלא', correct: 'עגלה מלאה' }, { heard: 'לא נאמר', correct: 'בכלל לא' }],
+  fluency: 4,
+};
 const CHECK = {
-  transcript: 'אתמול הלכתי לסופר וראיתי את השכנה שלי. היא עמד ליד הקופה עם עגלה מלא בגלידה. היא אמרה שיש לה birthday party של הילד.',
   fixes: [
     { said: 'היא עמד', better: 'היא עמדה', en: 'she stood', why: 'היא needs the feminine form', type: 'conjugation', word: 'לעמוד', confidence: 0.98 },
     { said: 'עגלה מלא', better: 'עגלה מלאה', en: 'full cart', why: 'עגלה is feminine', type: 'gender', word: 'מלא', confidence: 0.97 },
@@ -79,7 +83,7 @@ function mock(route, key, body) {
   if (route !== '/chat/completions') throw Object.assign(new Error('No such route'), { status: 404 });
   const { content } = body.messages[0];
   const prompt = Array.isArray(content) ? content[0].text : content;
-  const answer = /Proposed fixes/.test(prompt) ? VERIFY : /"transcript"/.test(prompt) ? CHECK : /helper material/.test(prompt) ? DEAL : { ok: true };
+  const answer = /Proposed fixes/.test(prompt) ? VERIFY : /forensic transcriber/.test(prompt) ? LISTEN : /Hebrew speaking coach/.test(prompt) ? CHECK : /helper material/.test(prompt) ? DEAL : { ok: true };
   if (Array.isArray(content)) {
     const audio = Buffer.from(content[1].input_audio.data, 'base64');
     console.log(`audio: ${audio.length} bytes, ${audio.toString('latin1', 0, 4)}, ${audio.readUInt32LE(24)} Hz, ${audio.readUInt16LE(22)} channel, ${audio.readUInt16LE(34)} bit`);

@@ -9,7 +9,7 @@ import { stopSpeaking } from './tts.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
 import { fixPair, transcriptBlock } from './views.js';
-import { $, esc, clock, duration, speaker, hebrew, saveButton, flagButton, toast, confetti, restartAnimation } from './ui.js';
+import { $, esc, clock, duration, speaker, hebrew, saveButton, flagButton, toast, confetti, openDialog, restartAnimation } from './ui.js';
 
 const MAX_SECS = 600;
 const CAP_WARNING_SECS = 60;
@@ -274,6 +274,26 @@ function discard() {
   $('setup').hidden = !card;
 }
 
+function editTake() {
+  const mine = take;
+  if (!mine?.result) return;
+  const dialog = openDialog(`
+    <h2>What you really said</h2>
+    <p>Put your words back the way you said them, mistakes included. Then analyze again.</p>
+    <textarea class="he" lang="he" dir="auto" spellcheck="false" autocorrect="off" aria-label="What you said"></textarea>
+    <div class="row"><button class="btn" id="recheck">Analyze again</button><button class="btn ghost" id="cancelEdit">Cancel</button></div>`, { dismissable: false });
+  const field = dialog.querySelector('textarea');
+  field.value = mine.result.transcript;
+  dialog.querySelector('#cancelEdit').onclick = () => dialog.close();
+  dialog.querySelector('#recheck').onclick = () => {
+    const text = strip(field.value);
+    if (!text) return;
+    mine.edited = text;
+    dialog.close();
+    check();
+  };
+}
+
 async function check() {
   if (!take || take.checking) return;
   const mine = take;
@@ -286,12 +306,12 @@ async function check() {
   });
   try {
     let audio;
-    if (!mine.typed) {
+    if (!mine.typed && !mine.edited) {
       const wav = await toWav(mine.blob).catch(() => { throw new Error('This browser couldn’t read the recording back.'); });
       debug.audio = { format: 'wav 16 kHz mono 16-bit', seconds: wav.seconds, bytes: wav.blob.size, recordedAs: wav.sourceType, recordedBytes: wav.sourceBytes };
       audio = { data: await toBase64(wav.blob), format: 'wav' };
     }
-    const result = await checkRound({ card: mine.card, secs: mine.secs, lifeline: mine.life?.he, audio, typed: mine.typed, settings, debug });
+    const result = await checkRound({ card: mine.card, secs: mine.secs, lifeline: mine.life?.he, audio, typed: mine.typed, edited: mine.edited, settings, debug });
     if (take !== mine) return;
     if (!result.transcript) askAboutTake('I couldn’t make out any speech in that recording.');
     else await finish(mine, result);
@@ -332,8 +352,11 @@ async function countRound(done) {
 
 async function finish(done, result) {
   await countRound(done);
-  reviewWords(done, result);
-  if (result.lifelineUsed) done.life.uses++;
+  if (!done.reviewed) {
+    done.reviewed = true;
+    reviewWords(done, result);
+    if (result.lifelineUsed) done.life.uses++;
+  }
   await persist('words', 'phrases').catch(e => toast(e.message));
   renderResult(done, result);
   renderCard(result.used);
@@ -352,9 +375,10 @@ function renderResult(done, r) {
     <div class="scoreline"><b>${duration(done.secs)}</b><span>${done.typed ? 'written' : 'talked'}${r.lifelineUsed ? ' · lifeline used' : ''}${done.newLevel ? ` · new level: ${esc(done.newLevel)}` : ''}</span>
       <span class="stars" role="img" aria-label="Fluency ${r.fluency} out of 5">${'★'.repeat(r.fluency)}${'☆'.repeat(5 - r.fluency)}</span></div>
     <h3>${done.typed ? 'What you wrote' : 'What you said'}</h3>${transcriptBlock(r.transcript)}
+    <button class="link edit" data-act="edit">${done.typed ? 'Edit the text' : 'Not what you said? Fix the text'}</button>
     ${r.praise ? `<p class="praise">${esc(r.praise)}</p>` : ''}
     ${r.tip ? `<div class="tip"><b>Next time</b>${esc(r.tip)}</div>` : ''}
-    ${section('The word you were looking for', r.answers, answerItem)}
+    ${section('Your questions, answered', r.answers, answerItem)}
     ${r.fixes.length ? `<h3>Mistakes · tap + to remember</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
       <div class="fix"><div class="body">${fixPair(f)}<div class="why">${esc(f.why)}</div></div>${flagButton(i)}${speaker(f.better)}${saveButton('word', { he: f.word, en: f.en })}</div>`).join('')}</div>`
       : '<h3>No clear mistakes</h3>'}
@@ -383,6 +407,7 @@ async function toggleFlag(button) {
 
 const ACTIONS = {
   check,
+  edit: editTake,
   discard,
   again: () => { scrollTo({ top: 0 }); startRound(!!take?.typed); },
   next: () => { scrollTo({ top: 0 }); deal(); },

@@ -10,7 +10,7 @@ globalThis.localStorage = {
 };
 
 const { extractJson, setKey } = await import('../js/api.js');
-const { filterFixes, applyVerdicts, cleanAnswers, cleanUpgrades } = await import('../js/check.js');
+const { restoreSlips, filterFixes, applyVerdicts, cleanAnswers, cleanUpgrades } = await import('../js/check.js');
 const { recall, review, dueWords, pickWord, streak, level, dayKey, totals } = await import('../js/srs.js');
 const { mergeData, parseBackup, exportData } = await import('../js/store.js');
 const { parseList, listText } = await import('../js/deck.js');
@@ -42,6 +42,18 @@ test('filterFixes drops unsure, invented and no-op fixes', () => {
   assert.deepEqual(kept.map(f => f.better), ['היא עמדה', 'הקופה ועם']);
   assert.equal(dropped.length, 5);
   assert.deepEqual(filterFixes('nonsense', transcript), { kept: [], dropped: [] });
+});
+
+test('restoreSlips puts back mistakes the transcript smoothed over', () => {
+  const text = 'אחותי הלכה לים. היא קנתה גלידה.';
+  const { transcript, slips } = restoreSlips(text, [
+    { heard: 'אחותי הלך', correct: 'אחותי הלכה' }, { heard: 'קנה', correct: 'קנתה' }, { heard: 'גלידה', correct: 'גלידות' },
+    { heard: 'לא נאמר', correct: 'לא קיים' }, { heard: 'ים', correct: 'ים' }, { heard: 'הי', correct: 'הי' }, null, {},
+  ]);
+  assert.equal(transcript, 'אחותי הלך לים. היא קנה גלידה.');
+  assert.deepEqual(slips.map(s => s.heard), ['אחותי הלך', 'קנה', 'גלידה']);
+  assert.equal(restoreSlips('הלכתי', [{ heard: 'הלך', correct: 'הלכת' }]).transcript, 'הלכתי');
+  assert.deepEqual(restoreSlips(text, undefined), { transcript: text, slips: [] });
 });
 
 test('applyVerdicts shows only explicit keeps', () => {
