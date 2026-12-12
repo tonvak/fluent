@@ -7,7 +7,7 @@ const when = time => new Date(time).toLocaleDateString(undefined, { day: 'numeri
 const emptyNote = text => `<p class="empty-note">${text}</p>`;
 
 export const fixPair = fix => `<div class="pair he" lang="he"><s>${esc(fix.said)}</s> ← <ins data-say="${esc(fix.better)}">${esc(fix.better)}</ins></div>`;
-export const transcriptBlock = text => `<div class="transcript"><p class="he" lang="he" dir="auto">${esc(text)}</p>${speaker(text)}</div>`;
+export const transcriptBlock = text => `<div class="transcript"><p class="he" lang="he" dir="auto">${esc(text)}</p></div>`;
 
 export function renderWords() {
   $('phraseList').innerHTML = newestFirst(db.phrases, 'added').map(p => `<div class="item"><div class="body">${hebrew(p.he, 'b')}<div class="why">${esc(p.en)}${p.uses ? ` · used ${p.uses}×` : ''}</div></div>${speaker(p.he)}${removeButton('phrases', p.id)}</div>`).join('')

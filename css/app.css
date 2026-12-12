@@ -157,8 +157,7 @@ ins { text-decoration: none; font-weight: 600; }
 .fold summary::after { content: "›"; margin-inline-start: auto; padding: 0 12px; color: var(--mute); font-size: 20px; transform: rotate(90deg); }
 .fold[open] summary::after { transform: rotate(-90deg); }
 .fold .hw { font: 400 22px var(--big); }
-.transcript { display: flex; align-items: flex-start; }
-.transcript p { flex: 1; margin: 10px 0; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.transcript p { margin: 10px 0; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .actions { margin-top: 22px; }
 .actions .btn { flex: 1 1 180px; }
 .spin { display: inline-block; width: 16px; height: 16px; margin-inline-end: 8px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; vertical-align: -3px; animation: spin .8s linear infinite; }

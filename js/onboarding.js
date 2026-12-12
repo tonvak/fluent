@@ -1,7 +1,6 @@
 import { getKey, setKey, testKey } from './api.js';
 import { Recorder, toWav, micHelp, micSupported } from './audio.js';
 import { settings } from './store.js';
-import { playUrl, unlockAudio } from './tts.js';
 import { openDialog } from './ui.js';
 
 const DONE_KEY = 'shotef.onboarded';
@@ -63,8 +62,8 @@ function keyStep() {
 
 function micStep() {
   const dialog = step(3, 'Can it hear you?', `
-    <p>Record three seconds and listen back. Your browser will ask for the microphone.</p>
-    <p><button class="btn ghost" id="obMic">Record 3 seconds</button></p>
+    <p>Say something for three seconds. Your browser will ask for the microphone. Nothing is kept or sent.</p>
+    <p><button class="btn ghost" id="obMic">Test the mic</button></p>
     <p class="status" id="obStatus" role="status"></p>`, () => {
     localStorage.setItem(DONE_KEY, '1');
     navigator.storage?.persist?.().catch(() => {});
@@ -78,19 +77,15 @@ function micStep() {
       say(window.isSecureContext ? 'This browser can’t record audio. You can type instead.' : micHelp(), 'bad');
       return;
     }
-    unlockAudio();
     button.disabled = true;
     const recorder = new Recorder();
     try {
       await recorder.start();
-      say('Recording… say something in Hebrew.');
+      say('Listening… say something in Hebrew.');
       await new Promise(resolve => setTimeout(resolve, TEST_MS));
-      const { blob } = await toWav(await recorder.stop());
+      await toWav(await recorder.stop());
       if (recorder.heardNothing) say('That was silent. Check that the mic isn’t muted or covered, then try again.', 'bad');
-      else {
-        say('Playing it back. If you hear yourself, you’re ready.', 'ok');
-        await playUrl(URL.createObjectURL(blob));
-      }
+      else say('I can hear you. You’re ready.', 'ok');
     } catch (e) { say(micHelp(e), 'bad'); }
     button.disabled = false;
     button.textContent = 'Try again';

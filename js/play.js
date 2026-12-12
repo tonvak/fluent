@@ -4,13 +4,14 @@ import { checkRound } from './check.js';
 import { dealPrompt } from './prompts.js';
 import { db, settings, setSetting, persist, findWord, markDealt, addSession, removeItem } from './store.js';
 import { dueWords, review, level } from './srs.js';
-import { prefetch, stopSpeaking, playUrl } from './tts.js';
+import { prefetch, stopSpeaking } from './tts.js';
 import { strip, uid } from './text.js';
 import { newDebug } from './debug.js';
 import { fixPair, transcriptBlock } from './views.js';
 import { $, esc, clock, duration, speaker, hebrew, saveButton, flagButton, toast, confetti, restartAnimation } from './ui.js';
 
 const MAX_SECS = 600;
+const CAP_WARNING_SECS = 60;
 const MIN_KEEP_SECS = 3;
 const RING = 282.7;
 const CARD_KEY = 'shotef.card';
@@ -210,13 +211,13 @@ function tick() {
   $('timer').classList.add('over');
   $('ring').style.strokeDashoffset = 0;
   $('clock').textContent = `+${clock(-left)}`;
-  $('clockSub').textContent = 'finish your thought';
+  const untilCap = MAX_SECS - spent;
+  $('clockSub').textContent = untilCap <= CAP_WARNING_SECS ? `stops in ${Math.ceil(untilCap)}` : 'finish your thought';
   $('doneBtn').hidden = false;
   $('stopBtn').hidden = true;
 }
 
 function dropTake() {
-  if (take?.url) URL.revokeObjectURL(take.url);
   take = null;
 }
 
@@ -242,7 +243,7 @@ async function endRound(reason) {
     showResult('<p class="center"><span class="spin"></span>Saving your recording…</p>');
     const blob = await ended.recorder.stop();
     if (take !== mine) return;
-    Object.assign(take, { blob, url: URL.createObjectURL(blob) });
+    take.blob = blob;
     if (!blob.size) {
       discard();
       showError('Nothing was recorded. Try again.');
@@ -253,16 +254,17 @@ async function endRound(reason) {
     discard();
     return;
   }
-  if (reason === 'left') askAboutTake(`You left the app, so the round stopped at ${clock(secs)}. Your recording is safe.`);
-  else if (reason === 'lost') askAboutTake(`The mic was interrupted at ${clock(secs)}. Your recording up to there is safe.`);
-  else if (ended.recorder?.heardNothing) askAboutTake('That recording sounds silent. Listen to it before checking.');
-  else check();
+  if (ended.recorder?.heardNothing) askAboutTake('That recording sounds silent. The mic may have been muted or covered.');
+  else if (reason === 'left') askAboutTake(`You left the app, so the round stopped at ${clock(secs)}. What you said up to there is safe.`);
+  else if (reason === 'lost') askAboutTake(`The mic was interrupted at ${clock(secs)}. What you said up to there is safe.`);
+  else if (reason === 'cap') askAboutTake('That’s 10 minutes, the most one round can be. Nicely done.');
+  else askAboutTake(`Done! You ${ended.typed ? 'wrote' : 'talked'} for ${duration(secs)}.`);
 }
 
-const playButton = () => take?.url ? '<button class="btn ghost" data-act="listen">▶ Play my recording</button>' : '';
+const takeActions = label => `<div class="row actions"><button class="btn" data-act="check">${label}</button><button class="btn ghost" data-act="skip">Save without analyzing</button><button class="btn ghost" data-act="discard">Throw it away</button></div>`;
 
 function askAboutTake(message) {
-  showResult(`<p class="center">${esc(message)}</p><div class="row actions"><button class="btn" data-act="check">Check it</button>${playButton()}<button class="btn ghost" data-act="discard">Throw it away</button></div>`);
+  showResult(`<p class="center">${esc(message)}</p>${takeActions('Analyze')}<p class="note center">Nothing is sent until you press Analyze.</p>`);
 }
 
 function discard() {
@@ -276,7 +278,7 @@ async function check() {
   const mine = take;
   mine.checking = true;
   showError();
-  showResult(`<p class="center"><span class="spin"></span>${mine.typed ? 'Reading' : 'Listening back'}…</p>`);
+  showResult(`<p class="center"><span class="spin"></span>Analyzing…</p>`);
   const debug = newDebug({
     word: mine.card.he, secs: mine.secs, typed: !!mine.typed,
     models: { check: settings.checkModel, verify: settings.verify ? settings.verifyModel || settings.checkModel : 'off' },
@@ -284,7 +286,7 @@ async function check() {
   try {
     let audio;
     if (!mine.typed) {
-      const wav = await toWav(mine.blob).catch(() => { throw new Error('This browser couldn’t read the recording back. You can still listen to it.'); });
+      const wav = await toWav(mine.blob).catch(() => { throw new Error('This browser couldn’t read the recording back.'); });
       debug.audio = { format: 'wav 16 kHz mono 16-bit', seconds: wav.seconds, bytes: wav.blob.size, recordedAs: wav.sourceType, recordedBytes: wav.sourceBytes };
       audio = { data: await toBase64(wav.blob), format: 'wav' };
     }
@@ -295,7 +297,7 @@ async function check() {
   } catch (e) {
     debug.error = e.detail || e.message;
     if (take !== mine) return;
-    showResult(`<p class="center">${esc(e.message)}</p><div class="row actions"><button class="btn" data-act="check">Try again</button>${playButton()}<button class="btn ghost" data-act="skip">Save without checking</button></div>`);
+    showResult(`<p class="center">${esc(e.message)}</p>${takeActions('Try again')}`);
   } finally {
     mine.checking = false;
   }
@@ -343,17 +345,17 @@ const VERIFY_NOTE = { failed: '<p class="note">The double-check didn’t run thi
 
 function renderResult(done, r, newLevel) {
   done.result = r;
+  done.blob = null;
   showResult(`
     <div class="scoreline"><b>${duration(done.secs)}</b><span>${done.typed ? 'written' : 'talked'}${r.lifelineUsed ? ' · lifeline used' : ''}${newLevel ? ` · new level: ${esc(newLevel)}` : ''}</span>
       <span class="stars" role="img" aria-label="Fluency ${r.fluency} out of 5">${'★'.repeat(r.fluency)}${'☆'.repeat(5 - r.fluency)}</span></div>
+    <h3>${done.typed ? 'What you wrote' : 'What you said'}</h3>${transcriptBlock(r.transcript)}
     ${r.praise ? `<p class="praise">${esc(r.praise)}</p>` : ''}
     ${r.tip ? `<div class="tip"><b>Next time</b>${esc(r.tip)}</div>` : ''}
     ${r.fixes.length ? `<h3>Small fixes · tap + to remember</h3>${VERIFY_NOTE[r.verified] || ''}<div class="list">${r.fixes.map((f, i) => `
       <div class="fix"><div class="body">${fixPair(f)}<div class="why">${esc(f.why)}</div></div>${flagButton(i)}${speaker(f.better)}${saveButton('word', { he: f.word, en: f.en })}</div>`).join('')}</div>`
       : '<h3>No fixes. Clean!</h3>'}
     ${r.phrase ? `<h3>Lifeline · a phrase that keeps you talking</h3><div class="phrase"><div class="body">${hebrew(r.phrase.he, 'b')}<div class="why">${esc(r.phrase.en)}</div></div>${speaker(r.phrase.he)}${saveButton('phrase', r.phrase)}</div>` : ''}
-    <h3></h3><details class="fold"><summary>Transcript</summary>${transcriptBlock(r.transcript)}</details>
-    <div class="row actions">${playButton()}</div>
     <div class="row actions"><button class="btn" data-act="again">Same word again</button><button class="btn ghost" data-act="next">Next word</button></div>`);
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
@@ -376,7 +378,6 @@ async function toggleFlag(button) {
 }
 
 const ACTIONS = {
-  listen: () => playUrl(take.url).catch(() => toast('Couldn’t play the recording.')),
   check,
   discard,
   skip: () => finish(take, null),
@@ -421,7 +422,7 @@ export function initPlay(progressChanged) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && round && !round.typed) endRound('left');
   });
-  addEventListener('beforeunload', e => { if (round || take?.checking) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (round || (take && !take.result)) e.preventDefault(); });
   renderDurations();
   renderLifelines();
   renderCard();
